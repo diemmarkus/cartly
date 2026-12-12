@@ -3,10 +3,10 @@ import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signI
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, query, where, onSnapshot, getDoc, setDoc as fsSet, updateDoc as fsUpdate, deleteDoc as fsDelete, arrayUnion, deleteField }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=31";
-import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=31";
-import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=31";
-import { legalDoc } from "./legal.js?v=31";
+import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=32";
+import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=32";
+import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=32";
+import { legalDoc } from "./legal.js?v=32";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -252,7 +252,7 @@ function openSettings() {
 }
 function listAvatar(l, cls = "list-ico") {
   if (l.photo) return h("img", { class: cls + " photo", src: l.photo, alt: "" });
-  return h("span", { class: cls + " blank", "aria-hidden": "true" }, iconEl("basket", "", cls === "list-ico" ? 30 : 22, 1.8));
+  return h("span", { class: cls + " blank", "aria-hidden": "true" }, iconEl("basket", "", cls === "list-ico" ? 28 : 22, 1.8));
 }
 
 function openList(id) {
