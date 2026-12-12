@@ -8,3 +8,12 @@ Browsers can't read other sites' pages (CORS), so Cartly asks this tiny worker f
 4. Copy the worker address (e.g. `https://cartly-title.<you>.workers.dev`) into `TITLE_API` in `firebase-config.js`.
 
 The worker only answers requests from the origins in `ALLOWED_ORIGINS`, reads just the page head, and stores nothing.
+
+## Or: deploy from GitHub
+
+`.github/workflows/deploy-title-worker.yml` deploys this folder with Wrangler whenever it changes on `main` (or by hand: **Actions → Deploy title worker → Run workflow**). Add two repository secrets under **Settings → Secrets and variables → Actions**:
+
+- `CLOUDFLARE_API_TOKEN`: Cloudflare dashboard → **My Profile → API Tokens → Create Token → "Edit Cloudflare Workers"** template
+- `CLOUDFLARE_ACCOUNT_ID`: shown on the Cloudflare dashboard's **Workers & Pages** overview (right side)
+
+The worker then lives at `https://cartly-title.<your-subdomain>.workers.dev`.
