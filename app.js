@@ -3,10 +3,10 @@ import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signI
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, query, where, onSnapshot, getDoc, setDoc as fsSet, updateDoc as fsUpdate, deleteDoc as fsDelete, arrayUnion, deleteField }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig } from "./firebase-config.js?v=5";
-import { CATS, CAT_ICON, guess, parseQuick, itemKey } from "./items.js?v=5";
-import { t as tr, lang, setLang, locale } from "./i18n.js?v=5";
-import { legalDoc } from "./legal.js?v=5";
+import { firebaseConfig } from "./firebase-config.js?v=6";
+import { CATS, CAT_ICON, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=6";
+import { t as tr, lang, setLang, locale } from "./i18n.js?v=6";
+import { legalDoc } from "./legal.js?v=6";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -105,6 +105,7 @@ function svgBtn(attrs, svg) { const b = h("button", attrs); b.innerHTML = svg; r
 const ICON_BACK = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
 const ICON_SHARE = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>';
 const ICON_COPY = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
+const ICON_LINK = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.5 1.5"/><path d="M14 10a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.5-1.5"/></svg>';
 const ICON_CHECK = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 
 /* ---------- lists ---------- */
@@ -179,7 +180,7 @@ const recKey = name => itemKey(name).replace(/[.~*/\[\]`]/g, " ");
 function recentFor(name) { return cur.list?.recents?.[recKey(name)] || null; }
 function rememberUpd(item, bump = true) {
   const k = recKey(item.name), r = cur.list?.recents?.[k] || { n: 0 };
-  const upd = { [`recents.${k}`]: { name: item.name, cat: item.cat, icon: item.icon, n: (r.n || 0) + (bump ? 1 : 0), last: Date.now() } };
+  const upd = { [`recents.${k}`]: { name: item.name, cat: item.cat, icon: item.icon, ...(item.link ? { link: item.link } : {}), n: (r.n || 0) + (bump ? 1 : 0), last: Date.now() } };
   // Keep the list document small: forget the least used items beyond RECENTS_MAX.
   const all = Object.entries(cur.list?.recents || {});
   if (all.length >= RECENTS_MAX) {
@@ -188,15 +189,23 @@ function rememberUpd(item, bump = true) {
   }
   return upd;
 }
+// Parse what was typed in the add sheet: "{qty} {name} {link}" in any order; a link alone names itself.
+function parseEntry(text) {
+  const { text: rest, link } = splitLink(text);
+  const { name, qty } = parseQuick(rest || (link ? nameFromLink(link) : ""));
+  return { name, qty, link };
+}
 async function addItem(text) {
-  const { name, qty } = parseQuick(text); if (!name) return;
+  const { name, qty, link: typedLink } = parseEntry(text); if (!name) return;
   const k = itemKey(name), dup = onList(k);
-  if (dup) { // already on the list: bump the amount instead of a second row
-    if (qty && qty !== dup.qty) await updateDoc(doc(db, "lists", cur.id, "items", dup.id), { qty });
+  if (dup) { // already on the list: update amount / link instead of a second row
+    const upd = {}; if (qty && qty !== dup.qty) upd.qty = qty; if (typedLink && typedLink !== dup.link) upd.link = typedLink;
+    if (Object.keys(upd).length) await updateDoc(doc(db, "lists", cur.id, "items", dup.id), upd);
     ui.justAdded = [...(ui.justAdded || []), tr("item.alreadyShort", { name: dup.name })]; render(); return;
   }
   const r = recentFor(name), g = guess(name);
   const item = { name: name.charAt(0).toLocaleUpperCase(locale()) + name.slice(1), qty, cat: r?.cat || g.cat, icon: r?.icon || g.icon, done: false, at: Date.now(), by: me.uid };
+  const link = typedLink || safeLink(r?.link); if (link) item.link = link; // a remembered link comes back with the item
   if (r?.name && itemKey(r.name) === k) item.name = r.name; // keep the spelling the list already uses
   const id = rid(16), l = cur.list;
   cur.items = [...cur.items, { id, ...item }]; ui.justAdded = [...(ui.justAdded || []), (item.icon ? item.icon + " " : "") + item.name]; render(); // show at once; the snapshot confirms
@@ -223,7 +232,7 @@ async function clearCart() {
 }
 async function saveEdit(i, f) {
   const name = f.ename.value.trim(); if (!name) return;
-  const item = { name, qty: f.eqty.value.trim(), cat: f.ecat.value, icon: f.dataset.icon || i.icon };
+  const item = { name, qty: f.eqty.value.trim(), cat: f.ecat.value, icon: f.dataset.icon || i.icon, link: safeLink(f.elink.value) };
   ui.edit = null; render();
   await updateDoc(doc(db, "lists", cur.id, "items", i.id), item);
   await updateDoc(doc(db, "lists", cur.id), rememberUpd(item, false)).catch(() => {});
@@ -427,8 +436,11 @@ function itemRow(i, l) {
     h("span", { class: "item-ico", "aria-hidden": "true", text: i.icon || CAT_ICON[i.cat] || "🛒" }),
     h("span", { class: "grow item-name" }, i.name,
       i.by && i.by !== me.uid && !i.done ? h("span", { class: "muted small by", text: " · " + memberName(l, i.by) }) : null),
-    i.qty ? h("span", { class: "qty num", text: i.qty }) : null);
+    i.qty ? h("span", { class: "qty num", text: i.qty }) : null,
+    i.link ? h("a", { class: "item-link", href: i.link, target: "_blank", rel: "noopener noreferrer", title: i.link, "aria-label": tr("item.openLink", { host: linkHost(i.link) }),
+      onclick: e => e.stopPropagation(), onpointerdown: e => e.stopPropagation() }) : null);
   fg.querySelector(".tick").innerHTML = ICON_CHECK;
+  const a = fg.querySelector(".item-link"); if (a) a.innerHTML = ICON_LINK;
   const row = h("div", { class: "swipe item" },
     h("div", { class: "swipe-bg left", "aria-hidden": "true", text: tr("delete") }),
     h("div", { class: "swipe-bg right", "aria-hidden": "true", text: tr("edit") }), fg);
@@ -440,22 +452,23 @@ function itemRow(i, l) {
 // item, so a whole shopping list goes in one go; Enter or "Add" saves, ✕ or a tap outside closes.
 function addSheet(l) {
   const sugBox = h("div", { class: "sugs" });
-  const input = h("input", { id: "qadd", class: "qadd", placeholder: tr("add.ph"), autocomplete: "off", autocapitalize: "sentences", enterkeyhint: "send", maxlength: 60, "aria-label": tr("add.label") });
+  const input = h("input", { id: "qadd", class: "qadd", maxlength: 600, placeholder: tr("add.ph"), autocomplete: "off", autocapitalize: "sentences", enterkeyhint: "send", "aria-label": tr("add.label") });
   // Suggestions: items the list has bought before and that aren't on it now, most frequent first;
   // while typing, the ones whose name contains what was typed.
   input._sync = () => {
-    const q = recKey(parseQuick(input.value).name);
+    const q = recKey(parseEntry(input.value).name);
     const have = new Set(openItems().map(i => recKey(i.name)));
     const recents = Object.entries(l.recents || {}).filter(([k]) => !have.has(k) && (!q || k.includes(q) && k !== q))
       .sort((a, b) => (b[1].n - a[1].n) || (b[1].last - a[1].last)).slice(0, q ? 8 : 16);
     sugBox.replaceChildren(...(recents.length ? [h("span", { class: "lbl", text: q ? tr("add.matches") : tr("add.often") })] : []),
       ...recents.map(([, r]) => h("button", { type: "button", class: "chip", onpointerdown: e => e.preventDefault(),
-        onclick: () => { const m = parseQuick(input.value); input.value = ""; addItem((m.qty ? m.qty + " " : "") + r.name); input.focus(); } },
+        onclick: () => { const m = parseEntry(input.value); input.value = ""; addItem([m.qty, r.name, m.link].filter(Boolean).join(" ")); input.focus(); } },
         h("span", { "aria-hidden": "true", text: r.icon || "🛒" }), " ", r.name)));
     // Live preview of what Enter will add: emoji, name, amount.
     const pv = $("#addpreview");
-    if (pv) { const m = parseQuick(input.value); const r = recentFor(m.name), g = guess(m.name);
+    if (pv) { const m = parseEntry(input.value); const r = recentFor(m.name), g = guess(m.name);
       pv.replaceChildren(...(m.name ? [h("span", { class: "item-ico", text: r?.icon || g.icon }), h("span", { class: "grow", text: m.name }), m.qty ? h("span", { class: "qty num", text: m.qty }) : null,
+        m.link ? h("span", { class: "muted small link-host", text: "🔗 " + linkHost(m.link) }) : null,
         h("span", { class: "muted small", text: tr("cat." + (r?.cat || g.cat)) })] : [h("span", { class: "muted small", text: tr("add.hint") })]).filter(Boolean)); }
   };
   input.addEventListener("input", input._sync);
@@ -487,6 +500,7 @@ function editSheet(i) {
     h("div", { class: "row" },
       h("label", { class: "grow" }, tr("edit.name"), h("input", { id: "ename", name: "ename", value: i.name, required: true, maxlength: 60 })),
       h("label", { style: "flex:0 1 110px" }, tr("edit.qty"), h("input", { id: "eqty", name: "eqty", value: i.qty || "", maxlength: 16, placeholder: "2" }))),
+    h("label", {}, tr("edit.link"), h("input", { id: "elink", name: "elink", type: "url", inputmode: "url", value: i.link || "", placeholder: "https://…", maxlength: 500, autocomplete: "off" })),
     h("label", {}, tr("edit.aisle"), h("select", { id: "ecat", name: "ecat" },
       CATS.map(c => h("option", { value: c, selected: c === i.cat }, CAT_ICON[c] + " " + tr("cat." + c))))),
     h("div", {}, h("span", { class: "lbl", text: tr("edit.icon") }), pick));

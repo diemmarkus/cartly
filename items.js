@@ -165,3 +165,29 @@ const tidyQty = q => q.replace(/\s+/g, "").replace(/^[x×](\d)/i, "$1").replace(
 
 // Key for remembering items across the list ("Milch", " milch " → "milch").
 export const itemKey = s => norm(s);
+
+// A link typed or pasted with an item ("Kaffeefilter https://shop.example/filter-4") is kept apart:
+// splitLink → { text: "Kaffeefilter", link: "https://…" }. Only http(s) links count.
+const URL_RE = /\b((?:https?:\/\/|www\.)[^\s<>"]+[^\s<>".,;:!?)\]'])/i;
+export function splitLink(input) {
+  const s = String(input || ""), m = s.match(URL_RE);
+  if (!m) return { text: s.trim(), link: "" };
+  return { text: (s.slice(0, m.index) + " " + s.slice(m.index + m[1].length)).replace(/\s+/g, " ").trim(), link: safeLink(m[1]) };
+}
+export function safeLink(u) {
+  u = String(u || "").trim(); if (!u) return "";
+  if (/^www\./i.test(u)) u = "https://" + u;
+  try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : ""; } catch { return ""; }
+}
+// A readable name when only a link was given: the last meaningful part of the path
+// ("…/de/p/barista-kaffeebohnen-1kg/12345" → "Barista kaffeebohnen 1kg"), else the site name.
+export function nameFromLink(link) {
+  try {
+    const u = new URL(link);
+    const parts = u.pathname.split("/").map(p => decodeURIComponent(p).replace(/\.[a-z0-9]{2,5}$/i, "")).filter(p => /[a-zäöüß]{3}/i.test(p) && !/^(p|dp|product|products|produkt|item|artikel|de|en|at|shop)$/i.test(p));
+    const best = parts.sort((a, b) => b.length - a.length)[0];
+    const text = best ? best.replace(/[-_+]+/g, " ").replace(/\s+/g, " ").trim() : u.hostname.replace(/^www\./, "");
+    return (text.charAt(0).toUpperCase() + text.slice(1)).slice(0, 60);
+  } catch { return ""; }
+}
+export const linkHost = link => { try { return new URL(link).hostname.replace(/^www\./, ""); } catch { return ""; } };

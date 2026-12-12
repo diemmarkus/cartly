@@ -28,6 +28,7 @@ Shared grocery lists, built as a sibling of MoneTrip (diemmarkus/monetrip) with 
 
 - Lists: anyone signed in with Google can create; guests (anonymous auth + first name) can only join by code/link. Creator can rename/delete; others can leave.
 - Adding: floating `#fab` opens the add sheet (✕ · title · Add). Sheet stays open after each item; Enter adds. Duplicate open items are not added twice (amount updated). Each add bumps `recents` on the list (shared suggestions; hand-picked aisle/icon stick).
+- Links: a URL typed or pasted in the add sheet is stored as `item.link` (`splitLink`, `safeLink` http(s) only; a link alone is named by `nameFromLink`). Remembered in `recents`, editable in the edit sheet, opened by the 🔗 on the row (doesn't tick).
 - Items grouped by aisle; tap ticks (moves to "In the cart"), Clear deletes ticked items with Undo. Swipe left delete (Undo), right edit.
 - `openCount` on the list doc is kept in sync while a list is open, for the home screen pill.
 

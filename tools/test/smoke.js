@@ -75,6 +75,29 @@ fs.mkdirSync(OUT, { recursive: true });
     await p.fill("#eqty", "1kg"); await p.click(".sheet.edit button[type=submit]"); await p.waitForTimeout(400);
     ok("edit saved", (await p.evaluate(() => window.__store.get("lists/l1/items/i2").qty)) === "1kg");
 
+    // Links: with a name, alone (the name comes from the link), and via the edit sheet
+    await p.click("#fab"); await p.waitForTimeout(300);
+    await p.fill("#qadd", "Kaffeefilter https://shop.example/filter-4"); await p.waitForTimeout(50);
+    ok("preview shows the link's site", /shop\.example/.test(await p.textContent("#addpreview")));
+    await p.keyboard.press("Enter"); await p.waitForTimeout(400);
+    await p.fill("#qadd", "https://www.billa.at/produkte/clever-milch-3-5-1l/00-123456"); await p.keyboard.press("Enter"); await p.waitForTimeout(400);
+    await p.click(".sheet-head .x"); await p.waitForTimeout(300);
+    const items = await p.evaluate(() => [...window.__store].filter(([k]) => k.startsWith("lists/l1/items/")).map(([, v]) => v));
+    const kf = items.find(v => v.name === "Kaffeefilter"), lo = items.find(v => /^Clever milch/.test(v.name));
+    ok("item with name and link keeps both", kf && kf.link === "https://shop.example/filter-4");
+    ok("link alone gets a name from the page address", lo && lo.link.includes("billa.at") && lo.cat === "dairy");
+    await shot("links");
+    const popup = p.context().waitForEvent("page", { timeout: 2000 }).catch(() => null);
+    await p.click(".item-fg:has-text('Kaffeefilter') .item-link"); const pg = await popup; await p.waitForTimeout(300);
+    ok("tapping the link opens it and doesn't tick the item", !!pg && !(await p.evaluate(() => [...window.__store].find(([k, v]) => v.name === "Kaffeefilter")[1].done)));
+    if (pg) await pg.close();
+    const r2 = await p.$(".items .item-fg >> text=Brot") || await p.$(".items .item-fg >> text=Tomaten"); const b2 = await r2.boundingBox();
+    await p.mouse.move(b2.x + 20, b2.y + b2.height / 2); await p.mouse.down();
+    for (let i = 1; i <= 10; i++) await p.mouse.move(b2.x + 20 + i * 20, b2.y + b2.height / 2);
+    await p.mouse.up(); await p.waitForTimeout(400);
+    await p.fill("#elink", "javascript:alert(1)"); await p.click(".sheet.edit button[type=submit]"); await p.waitForTimeout(400);
+    ok("unsafe links are not saved", !(await p.evaluate(() => window.__store.get("lists/l1/items/i2").link)));
+
     // Language switch
     await p.click("#acctbtn"); await p.click(".menu-item[lang=de]"); await p.waitForTimeout(200);
     ok("language switches to German", /Obst & Gemüse/.test(await p.textContent(".items")));

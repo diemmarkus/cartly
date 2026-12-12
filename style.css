@@ -178,3 +178,9 @@ html.sheet-open,html.sheet-open body{overflow:hidden}
 .install-card img{border-radius:10px;flex:none}
 .install-card .grow{flex:1;min-width:0;line-height:1.35}
 .install-card .x{padding:6px 10px;min-height:0;color:var(--muted)}
+
+/* Link on an item: a small tappable icon that opens the page (not a tick) */
+.item-link{flex:none;width:36px;height:36px;margin:-6px -4px -6px 0;display:grid;place-items:center;border-radius:8px;color:var(--accent-text)}
+.item-link:active{background:var(--accent-soft)}
+.item-fg.done .item-link{color:var(--done)}
+.link-host{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:40%}

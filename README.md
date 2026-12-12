@@ -10,7 +10,8 @@ Shared shopping lists for the family. Create a list, invite people with a link, 
 - Google sign-in; guests can join a list with just a first name
 - Add sheet with amounts ("500g Mehl", "Eier x10"), automatic aisle and emoji from ~1,500 English and German (incl. Austrian) words in `items.js`, and one-tap suggestions of items the list buys often
 - List grouped by aisle in shopping order; tap to tick off, ticked items go to "In the cart", **Clear** removes them (with Undo)
-- Swipe left = delete (with Undo), swipe right = edit (name, amount, aisle, icon)
+- Optional link per item: paste it with the item (or alone, and the name comes from the address); the 🔗 on the item opens it
+- Swipe left = delete (with Undo), swipe right = edit (name, amount, link, aisle, icon)
 - English and German UI, light and dark mode, works offline (service worker + Firestore cache), installable as an app
 
 ## Stack
@@ -32,7 +33,7 @@ Shared shopping lists for the family. Create a list, invite people with a link, 
 ## Data model
 
 - `lists/{id}`: `name`, `code`, `createdBy`, `createdAt`, `touchedAt`, `members: {uid: {name}}`, `memberUids`, `recents: {key: {name, cat, icon, n, last}}` (suggestions, max 80), `openCount`
-- `lists/{id}/items/{id}`: `name`, `qty`, `cat`, `icon`, `done`, `doneAt`, `doneBy`, `at`, `by`
+- `lists/{id}/items/{id}`: `name`, `qty`, `link`, `cat`, `icon`, `done`, `doneAt`, `doneBy`, `at`, `by`
 - `codes/{code}`: `{listId}`
 
 ## Deploying changes
