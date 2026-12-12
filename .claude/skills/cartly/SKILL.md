@@ -1,0 +1,40 @@
+---
+name: cartly
+description: How Cartly (this repo) is built, deployed and changed safely — architecture, data model, conventions and how to test. Read before changing anything in diemmarkus/cartly.
+---
+
+# Cartly
+
+Shared grocery lists, built as a sibling of MoneTrip (diemmarkus/monetrip) with the same stack and conventions.
+
+- Live: https://diemmarkus.github.io/cartly/ (GitHub Pages, branch `main`, folder `/`)
+- Owner: Markus (`diemmarkus`). Tests on his Android phone, reports with screenshots. Edits German wording himself: keep his phrasing.
+- No build step, no framework, no npm dependencies. Plain ES modules.
+
+## Files
+
+| File | What it is |
+|---|---|
+| `app.js` | The whole app: Firebase, state, views (`h()` builds DOM, `render()` redraws `#app` and restores input values by `id`), actions. |
+| `items.js` | `CATS` (aisles in shopping order), `CAT_ICON`, `RULES` (aisle, emoji, EN/DE keywords), `guess(name)` (longest keyword wins; ≤3-letter keywords must be whole words), `parseQuick("2 Milch")` → `{name, qty}`. Add vocabulary here. |
+| `i18n.js` | `DICT.en` / `DICT.de`; every UI string, incl. `cat.<aisle>`. New aisle → add both names. |
+| `legal.js` | Imprint and privacy (Austrian law). Operator details are Markus's real ones. Keep `STORAGE` in sync with localStorage keys (`ct-lang`, `ct-theme`). |
+| `sw.js` | Offline cache, same as MoneTrip: page stale-while-revalidate, `?v=` files cache-first. |
+| `firestore.rules` | Not deployed by git: Markus pastes them into the Firebase console. |
+| `tools/bump-version.py` | Run before every commit. |
+| `tools/test/smoke.js` | Playwright against fake Firebase (`tools/test/stubs/`: list `l1` Family with Markus+Anna, list `l2`). |
+
+## Behaviour
+
+- Lists: anyone signed in with Google can create; guests (anonymous auth + first name) can only join by code/link. Creator can rename/delete; others can leave.
+- Adding: floating `#fab` opens the add sheet (✕ · title · Add). Sheet stays open after each item; Enter adds. Duplicate open items are not added twice (amount updated). Each add bumps `recents` on the list (shared suggestions; hand-picked aisle/icon stick).
+- Items grouped by aisle; tap ticks (moves to "In the cart"), Clear deletes ticked items with Undo. Swipe left delete (Undo), right edit.
+- `openCount` on the list doc is kept in sync while a list is open, for the home screen pill.
+
+## Workflow
+
+1. `git pull` first. 2. Change; strings in both languages. 3. `python3 tools/bump-version.py`. 4. `node --check --input-type=module < app.js`, `node tools/test/smoke.js`, `GUEST=1 node tools/test/smoke.js`. 5. Commit, push to `main`. 6. If `firestore.rules` changed, give Markus the full block to paste.
+
+## Taste
+
+Same as MoneTrip: mobile first, dense but tappable, few toasts, icons over text where obvious. Accent green `#52e08d` with dark ink `#053b1f`.

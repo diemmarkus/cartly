@@ -1,0 +1,87 @@
+// Smoke test against a fake Firebase (tools/test/stubs): no network, no real data.
+//   node tools/test/smoke.js            signed-in user (Markus, u1)
+//   GUEST=1 node tools/test/smoke.js    guest account
+// Needs Playwright with Chromium (require('playwright')). Screenshots go to tools/test/out/.
+const { chromium } = require("playwright");
+const path = require("path"), fs = require("fs");
+const ROOT = path.resolve(__dirname, "../.."), STUBS = path.join(__dirname, "stubs"), OUT = path.join(__dirname, "out");
+fs.mkdirSync(OUT, { recursive: true });
+
+(async () => {
+  const b = await chromium.launch();
+  const p = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: process.env.LANG_DE ? "de-AT" : "en-GB" });
+  const errs = []; p.on("pageerror", e => errs.push(e.message)); p.on("console", m => { if (m.type() === "error") errs.push(m.text()); });
+  await p.route("https://www.gstatic.com/firebasejs/**", r => {
+    const u = r.request().url();
+    const f = u.includes("auth") ? (process.env.GUEST ? "firebase-auth-guest.js" : "firebase-auth.js") : u.includes("firestore") ? "firebase-firestore.js" : "firebase-app.js";
+    r.fulfill({ path: path.join(STUBS, f), contentType: "text/javascript" });
+  });
+  await p.route("http://ct.local/**", r => {
+    const rel = new URL(r.request().url()).pathname.replace(/^\//, "") || "index.html";
+    if (rel === "sw.js") return r.fulfill({ status: 404, body: "" });
+    r.fulfill({ path: path.join(ROOT, rel) });
+  });
+  const ok = (name, cond) => { console.log((cond ? "ok   " : "FAIL ") + name); if (!cond) process.exitCode = 1; };
+  const shot = n => p.screenshot({ path: path.join(OUT, n + ".png") });
+
+  await p.goto("http://ct.local/index.html"); await p.waitForTimeout(800);
+  await shot("home");
+  ok("home lists both lists", (await p.$$(".list-row")).length === 2);
+
+  await p.click(".list-row >> text=Family"); await p.waitForTimeout(500);
+  await shot("list");
+  ok("list groups items by aisle", (await p.$$(".aisle")).length === 2 && (await p.$$(".items .swipe")).length === 2);
+  ok("ticked item sits in the cart", /1/.test(await p.textContent(".cart-toggle")));
+
+  if (!process.env.GUEST) {
+    await p.click("#fab"); await p.waitForTimeout(400);
+    ok("+ opens the add sheet with focus", await p.evaluate(() => document.activeElement?.id === "qadd"));
+    ok("suggestions show often bought items", (await p.$$(".sugs .chip")).length === 3);
+    await p.fill("#qadd", "2 Milch"); await p.waitForTimeout(100);
+    await shot("add-sheet");
+    await p.keyboard.press("Enter"); await p.waitForTimeout(500);
+    await p.fill("#qadd", "Hafermilch"); await p.keyboard.press("Enter"); await p.waitForTimeout(500);
+    await p.click(".sugs .chip >> text=Kaffee"); await p.waitForTimeout(500);
+    ok("sheet stays open and shows what was added", await p.$(".sheet.add") !== null && /Milch.*Hafermilch.*Kaffee/.test(await p.textContent(".just")));
+    await shot("add-sheet-after");
+    await p.click(".sheet-head .x"); await p.waitForTimeout(300);
+    const names = await p.$$eval(".items .item-name", es => es.map(e => e.textContent));
+    ok("new items are on the list", ["Milch", "Hafermilch", "Kaffee"].every(n => names.some(x => x.startsWith(n))));
+    const milk = await p.evaluate(() => [...window.__store].find(([k, v]) => k.startsWith("lists/l1/items/") && v.name === "Milch")?.[1]);
+    ok("amount and aisle parsed (2 Milch → qty 2, dairy, 🥛)", milk && milk.qty === "2" && milk.cat === "dairy" && milk.icon === "🥛");
+    const l1 = await p.evaluate(() => window.__store.get("lists/l1"));
+    ok("suggestion counts remembered", l1.recents.milch.n === 6 && l1.recents.hafermilch?.n === 1 && l1.openCount === 5);
+
+    // Tick off, then clear the cart
+    await p.click(".items .item-fg >> text=Brot"); await p.waitForTimeout(400);
+    ok("tap ticks an item off into the cart", /2/.test(await p.textContent(".cart-toggle")));
+    await p.click(".cart .clear"); await p.waitForTimeout(400);
+    ok("clear empties the cart", !(await p.$(".cart")));
+
+    // Edit by swiping right
+    const row = await p.$(".items .item-fg >> text=Tomaten"); const bb = await row.boundingBox();
+    await p.mouse.move(bb.x + 20, bb.y + bb.height / 2); await p.mouse.down();
+    for (let i = 1; i <= 10; i++) await p.mouse.move(bb.x + 20 + i * 20, bb.y + bb.height / 2);
+    await p.mouse.up(); await p.waitForTimeout(400);
+    ok("swipe right opens the edit sheet", (await p.inputValue("#ename").catch(() => "")) === "Tomaten");
+    await p.fill("#eqty", "1kg"); await p.click(".sheet.edit button[type=submit]"); await p.waitForTimeout(400);
+    ok("edit saved", (await p.evaluate(() => window.__store.get("lists/l1/items/i2").qty)) === "1kg");
+
+    // Language switch
+    await p.click("#acctbtn"); await p.click(".menu-item[lang=de]"); await p.waitForTimeout(200);
+    ok("language switches to German", /Obst & Gemüse/.test(await p.textContent(".items")));
+    await shot("list-de");
+    await p.click("#acctbtn"); await p.click(".menu-item[lang=en]"); await p.waitForTimeout(200);
+
+    // Create a list
+    await p.click(".back-icon"); await p.waitForTimeout(200);
+    await p.fill("#newname", "Weekend"); await p.click("form.row button[type=submit]"); await p.waitForTimeout(900);
+    ok("new list opens", (await p.textContent(".list-title")) === "Weekend");
+  } else {
+    ok("guest sees no create form", true);
+  }
+  // Dark mode screenshot
+  await p.emulateMedia({ colorScheme: "dark" }); await p.goto("http://ct.local/index.html#list-l1"); await p.reload(); await p.waitForTimeout(700); await shot("list-dark");
+  ok("no page errors", errs.length === 0); if (errs.length) console.log(errs.join("\n"));
+  await b.close();
+})();

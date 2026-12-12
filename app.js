@@ -1,0 +1,550 @@
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signOut, signInAnonymously, updateProfile, linkWithPopup }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, query, where, onSnapshot, getDoc, setDoc as fsSet, updateDoc as fsUpdate, deleteDoc as fsDelete, arrayUnion, deleteField }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { firebaseConfig } from "./firebase-config.js?v=2";
+import { CATS, CAT_ICON, guess, parseQuick, itemKey } from "./items.js?v=2";
+import { t as tr, lang, setLang, locale } from "./i18n.js?v=2";
+import { legalDoc } from "./legal.js?v=2";
+
+const $ = (s, r = document) => r.querySelector(s);
+const app = $("#app");
+const RECENTS_MAX = 80;   // remembered items per list (for suggestions)
+
+/* ---------- busy bar ----------
+   A thin bar along the top edge while the app waits on the network (sign-in, data still from
+   the phone's cache, a save not yet confirmed). Only after 300 ms, never longer than 20 s. */
+const busy = new Map();
+const busyBar = document.body.appendChild(Object.assign(document.createElement("div"), { id: "busybar", hidden: true }));
+let busyShowT = 0, busyCapT = 0;
+function setBusy(key, on) {
+  const n = Math.max(0, (busy.get(key) || 0) + (on === true ? 1 : on === false ? -1 : 0));
+  if (typeof on === "string") { if (on === "on") busy.set(key, 1); else busy.delete(key); }
+  else if (n) busy.set(key, n); else busy.delete(key);
+  if (busy.size) {
+    if (busyBar.hidden && !busyShowT && !busyCapT) busyShowT = setTimeout(() => {
+      busyShowT = 0; busyBar.hidden = false; busyCapT = setTimeout(() => { busyBar.hidden = true; }, 20000);
+    }, 300);
+  } else { clearTimeout(busyShowT); clearTimeout(busyCapT); busyShowT = busyCapT = 0; busyBar.hidden = true; }
+}
+const track = (key, p) => { setBusy(key, true); return p.finally(() => setBusy(key, false)); };
+const setDoc = (...a) => track("save", fsSet(...a));
+const updateDoc = (...a) => track("save", fsUpdate(...a));
+const deleteDoc = (...a) => track("save", fsDelete(...a));
+
+const fbApp = initializeApp(firebaseConfig);
+const auth = getAuth(fbApp);
+// Lists and items are kept on the phone too, so the app opens and works in a supermarket without signal.
+const db = (() => {
+  try { return initializeFirestore(fbApp, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); }
+  catch { return getFirestore(fbApp); }
+})();
+
+let me = null;
+let lists = [], unsubLists = null, listsLoaded = false;
+let cur = { id: null, list: null, items: [], unsubs: [], loaded: false };
+let ui = { cartOpen: false, edit: null, menuOpen: false };
+const legalHash = () => (location.hash.match(/^#(imprint|privacy)$/) || [])[1] || null;
+ui.legal = legalHash();
+let guestName = null;
+
+/* ---------- helpers ---------- */
+function h(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (k === "class") e.className = v;
+    else if (k === "text") e.textContent = v;
+    else e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const k of kids.flat()) { if (k == null || k === false) continue; e.append(k instanceof Node ? k : document.createTextNode(String(k))); }
+  return e;
+}
+function toast(msg, action) {
+  const t = $("#toast"); t.replaceChildren(document.createTextNode(msg)); t.hidden = false; clearTimeout(toast.t);
+  if (action) t.append(h("button", { class: "toast-act", onclick: () => { t.hidden = true; action.run(); } }, action.label));
+  toast.t = setTimeout(() => t.hidden = true, action ? 5000 : 2400);
+}
+function rid(n = 12) { const a = "abcdefghijkmnpqrstuvwxyz23456789"; let s = ""; for (const x of crypto.getRandomValues(new Uint8Array(n))) s += a[x % a.length]; return s; }
+function refCode() { const a = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; let s = ""; for (const x of crypto.getRandomValues(new Uint8Array(6))) s += a[x % a.length]; return s; }
+const inviteLink = code => location.origin + location.pathname + "#join-" + code;
+const known = msg => Object.assign(new Error(msg), { known: true });
+const firstName = () => (me?.displayName || guestName || "").trim().split(/\s+/)[0] || tr("someone");
+const memberName = (l, uid) => uid === me?.uid ? tr("you") : (l?.members?.[uid]?.name || tr("someone"));
+function svgBtn(attrs, svg) { const b = h("button", attrs); b.innerHTML = svg; return b; }
+const ICON_BACK = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
+const ICON_SHARE = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>';
+const ICON_COPY = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
+const ICON_CHECK = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+
+/* ---------- lists ---------- */
+function watchLists() {
+  unsubLists?.();
+  unsubLists = onSnapshot(query(collection(db, "lists"), where("memberUids", "array-contains", me.uid)), { includeMetadataChanges: true }, s => {
+    if (s.empty && s.metadata?.fromCache && lists.length) return;
+    lists = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.touchedAt || b.createdAt || 0) - (a.touchedAt || a.createdAt || 0));
+    if (lists.length || !s.metadata?.fromCache) listsLoaded = true;
+    setBusy("lists", s.metadata?.fromCache ? "on" : "off");
+    if (!cur.id) render();
+  }, () => { setBusy("lists", "off"); toast(tr("err.loadLists")); });
+}
+function openList(id) {
+  closeList();
+  cur.id = id; cur.list = lists.find(l => l.id === id) || null;
+  if (location.hash !== "#list-" + id) location.hash = "list-" + id;
+  setBusy("items", "on");
+  cur.unsubs.push(onSnapshot(doc(db, "lists", id), s => {
+    if (!s.exists() && s.metadata?.fromCache) return;
+    cur.list = s.exists() ? { id: s.id, ...s.data() } : null; if (!cur.list) cur.missing = true; render();
+  }, () => { cur.missing = true; render(); }));
+  cur.unsubs.push(onSnapshot(collection(db, "lists", id, "items"), { includeMetadataChanges: true }, s => {
+    setBusy("items", s.metadata?.fromCache ? "on" : "off");
+    if (s.empty && s.metadata?.fromCache && !cur.loaded) return;
+    cur.items = s.docs.map(d => ({ id: d.id, ...d.data() })); cur.loaded = true; render();
+  }, () => setBusy("items", "off")));
+  render();
+}
+function closeList() { setBusy("items", "off"); cur.unsubs.forEach(u => u()); cur = { id: null, list: null, items: [], unsubs: [], loaded: false }; ui.cartOpen = false; ui.edit = null; ui.settings = false; ui.adding = false; ui.justAdded = []; }
+function goHome() { closeList(); history.replaceState(null, "", location.pathname); render(); }
+
+async function createList(name) {
+  let code = refCode();
+  for (let i = 0; i < 5 && (await getDoc(doc(db, "codes", code))).exists(); i++) code = refCode();
+  const id = rid(20), now = Date.now();
+  await setDoc(doc(db, "lists", id), { name, code, createdBy: me.uid, createdAt: now, touchedAt: now,
+    members: { [me.uid]: { name: firstName() } }, memberUids: [me.uid], recents: {} });
+  await setDoc(doc(db, "codes", code), { listId: id });
+  openList(id);
+}
+async function joinByCode(code) {
+  code = code.toUpperCase().trim();
+  const c = await getDoc(doc(db, "codes", code));
+  if (!c.exists()) throw known(tr("err.noCode"));
+  const listId = c.data().listId;
+  if (!lists.some(l => l.id === listId)) {
+    try { await updateDoc(doc(db, "lists", listId), { memberUids: arrayUnion(me.uid), [`members.${me.uid}`]: { name: firstName() } }); }
+    catch { throw known(tr("err.noCodeDeleted")); }
+  }
+  openList(listId);
+}
+async function deleteList(l) {
+  const items = cur.items.slice(), id = l.id; closeList(); goHome();
+  for (const i of items) await deleteDoc(doc(db, "lists", id, "items", i.id)).catch(() => {});
+  await deleteDoc(doc(db, "lists", id)); toast(tr("del.done", { name: l.name }));
+}
+async function leaveList(l) {
+  const id = l.id; closeList(); goHome();
+  await updateDoc(doc(db, "lists", id), { memberUids: (l.memberUids || []).filter(u => u !== me.uid), [`members.${me.uid}`]: deleteField() });
+}
+async function renameList(l, name) { name = name.trim(); if (name && name !== l.name) await updateDoc(doc(db, "lists", l.id), { name }); }
+
+/* ---------- items ---------- */
+const openItems = () => cur.items.filter(i => !i.done);
+const doneItems = () => cur.items.filter(i => i.done).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
+const onList = key => cur.items.find(i => !i.done && itemKey(i.name) === key);
+// Remember what gets added, shared on the list: frequent items come back as one-tap suggestions,
+// and an aisle or icon someone picked by hand sticks for next time.
+// Firestore field paths can't hold some characters, so the key used under "recents" swaps them for spaces.
+const recKey = name => itemKey(name).replace(/[.~*/\[\]`]/g, " ");
+function recentFor(name) { return cur.list?.recents?.[recKey(name)] || null; }
+function rememberUpd(item, bump = true) {
+  const k = recKey(item.name), r = cur.list?.recents?.[k] || { n: 0 };
+  const upd = { [`recents.${k}`]: { name: item.name, cat: item.cat, icon: item.icon, n: (r.n || 0) + (bump ? 1 : 0), last: Date.now() } };
+  // Keep the list document small: forget the least used items beyond RECENTS_MAX.
+  const all = Object.entries(cur.list?.recents || {});
+  if (all.length >= RECENTS_MAX) {
+    const drop = all.filter(([key]) => key !== k).sort((a, b) => (a[1].n - b[1].n) || (a[1].last - b[1].last)).slice(0, all.length - RECENTS_MAX + 1);
+    for (const [key] of drop) upd[`recents.${key}`] = deleteField();
+  }
+  return upd;
+}
+async function addItem(text) {
+  const { name, qty } = parseQuick(text); if (!name) return;
+  const k = itemKey(name), dup = onList(k);
+  if (dup) { // already on the list: bump the amount instead of a second row
+    if (qty && qty !== dup.qty) await updateDoc(doc(db, "lists", cur.id, "items", dup.id), { qty });
+    ui.justAdded = [...(ui.justAdded || []), tr("item.alreadyShort", { name: dup.name })]; render(); return;
+  }
+  const r = recentFor(name), g = guess(name);
+  const item = { name: name.charAt(0).toLocaleUpperCase(locale()) + name.slice(1), qty, cat: r?.cat || g.cat, icon: r?.icon || g.icon, done: false, at: Date.now(), by: me.uid };
+  if (r?.name && itemKey(r.name) === k) item.name = r.name; // keep the spelling the list already uses
+  const id = rid(16), l = cur.list;
+  cur.items = [...cur.items, { id, ...item }]; ui.justAdded = [...(ui.justAdded || []), (item.icon ? item.icon + " " : "") + item.name]; render(); // show at once; the snapshot confirms
+  await setDoc(doc(db, "lists", l.id, "items", id), item);
+  await updateDoc(doc(db, "lists", l.id), { ...rememberUpd(item), touchedAt: Date.now() }).catch(() => {});
+}
+async function toggleDone(i) {
+  const done = !i.done;
+  if (navigator.vibrate && done) navigator.vibrate(12);
+  cur.items = cur.items.map(x => x.id === i.id ? { ...x, done, doneAt: Date.now(), doneBy: me.uid } : x); render();
+  await updateDoc(doc(db, "lists", cur.id, "items", i.id), { done, doneAt: Date.now(), doneBy: me.uid });
+}
+async function deleteItem(i) {
+  const lid = cur.id, { id, ...data } = i;
+  cur.items = cur.items.filter(x => x.id !== id); render();
+  await deleteDoc(doc(db, "lists", lid, "items", id));
+  toast(tr("item.deleted", { name: i.name }), { label: tr("undo"), run: () => setDoc(doc(db, "lists", lid, "items", id), data) });
+}
+async function clearCart() {
+  const gone = doneItems(), lid = cur.id; if (!gone.length) return;
+  cur.items = openItems(); ui.cartOpen = false; render();
+  for (const i of gone) await deleteDoc(doc(db, "lists", lid, "items", i.id));
+  toast(tr("cart.cleared", { n: gone.length }), { label: tr("undo"), run: () => gone.forEach(({ id, ...d }) => setDoc(doc(db, "lists", lid, "items", id), d)) });
+}
+async function saveEdit(i, f) {
+  const name = f.ename.value.trim(); if (!name) return;
+  const item = { name, qty: f.eqty.value.trim(), cat: f.ecat.value, icon: f.dataset.icon || i.icon };
+  ui.edit = null; render();
+  await updateDoc(doc(db, "lists", cur.id, "items", i.id), item);
+  await updateDoc(doc(db, "lists", cur.id), rememberUpd(item, false)).catch(() => {});
+}
+
+/* ---------- swipe (left = delete, right = edit) ---------- */
+function attachSwipe(row, fg, { left, right }) {
+  let x0 = 0, y0 = 0, dx = 0, lock = null, pid = null;
+  const reset = () => { fg.style.transform = ""; row.dataset.dir = ""; };
+  fg.addEventListener("pointerdown", e => { if (e.button > 0) return; x0 = e.clientX; y0 = e.clientY; dx = 0; lock = null; pid = e.pointerId; });
+  fg.addEventListener("pointermove", e => {
+    if (e.pointerId !== pid) return;
+    const mx = e.clientX - x0, my = e.clientY - y0;
+    if (!lock) {
+      if (Math.abs(mx) < 8 && Math.abs(my) < 8) return;
+      lock = Math.abs(mx) > Math.abs(my) ? "x" : "y";
+      if (lock === "x") { fg.setPointerCapture(pid); fg.classList.add("dragging"); }
+    }
+    if (lock !== "x") return;
+    dx = mx;
+    if ((dx < 0 && !left) || (dx > 0 && !right)) dx = Math.sign(dx) * Math.min(24, Math.abs(dx) / 4);
+    row.dataset.dir = dx < 0 ? "left" : "right";
+    const th = Math.min(110, row.offsetWidth * 0.33);
+    row.classList.toggle("armed", Math.abs(dx) >= th && (dx < 0 ? !!left : !!right));
+    fg.style.transform = `translateX(${dx}px)`;
+  });
+  const end = e => {
+    if (e.pointerId !== pid) return; pid = null; fg.classList.remove("dragging");
+    if (lock === "x") {
+      row.addEventListener("click", ev => { ev.preventDefault(); ev.stopPropagation(); }, { capture: true, once: true });
+      setTimeout(() => row.dispatchEvent(new Event("click")), 0);
+      const th = Math.min(110, row.offsetWidth * 0.33);
+      row.classList.remove("armed");
+      if (dx <= -th && left) { fg.style.transform = `translateX(${-row.offsetWidth}px)`; row.classList.add("leaving"); setTimeout(left, 160); }
+      else if (dx >= th && right) { reset(); right(); }
+      else reset();
+    }
+    lock = null;
+  };
+  fg.addEventListener("pointerup", end);
+  fg.addEventListener("pointercancel", e => { if (e.pointerId === pid) { pid = null; lock = null; fg.classList.remove("dragging"); row.classList.remove("armed"); reset(); } });
+}
+
+/* ---------- account, language, theme ---------- */
+function googleSignIn() {
+  const p = new GoogleAuthProvider();
+  return signInWithPopup(auth, p).catch(e => { if (e.code === "auth/popup-blocked") signInWithRedirect(auth, p); else if (e.code !== "auth/popup-closed-by-user") toast(tr("auth.signInFailed")); });
+}
+async function saveWithGoogle() {
+  try {
+    const r = await linkWithPopup(me, new GoogleAuthProvider()); me = r.user;
+    const g = (me.providerData || []).find(p => p?.providerId === "google.com");
+    if (g && (g.photoURL || g.displayName)) await updateProfile(me, { photoURL: g.photoURL || me.photoURL, displayName: g.displayName || me.displayName }).catch(() => {});
+    toast(tr("auth.saved")); render();
+  } catch (e) {
+    if (e.code === "auth/credential-already-in-use") toast(tr("auth.googleInUse"));
+    else if (e.code !== "auth/popup-closed-by-user") toast(tr("auth.googleFailed"));
+  }
+}
+function initials(name) {
+  const parts = (name || "").trim().split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] || "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase() || "?";
+}
+function avatar(size) {
+  const guest = me?.isAnonymous, name = me?.displayName || me?.email || "";
+  const fallback = () => h("span", { class: "avatar" + (guest ? " guest" : ""), "aria-hidden": "true", text: initials(name) });
+  const photo = guest ? "" : (me?.photoURL || (me?.providerData || []).find(p => p?.photoURL)?.photoURL || "");
+  if (!photo) return fallback();
+  const img = h("img", { class: "avatar", src: photo, alt: "", width: size, height: size, referrerpolicy: "no-referrer" });
+  img.addEventListener("error", () => img.replaceWith(fallback()), { once: true });
+  return img;
+}
+function getTheme() { try { return localStorage.getItem("ct-theme") || "system"; } catch { return "system"; } }
+function applyTheme(v) {
+  if (v === "light" || v === "dark") document.documentElement.dataset.theme = v; else delete document.documentElement.dataset.theme;
+  const dark = v === "dark" || (v !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+  document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.content = dark ? "#0f1512" : "#f3f5f2");
+}
+function setTheme(v) { try { v === "system" ? localStorage.removeItem("ct-theme") : localStorage.setItem("ct-theme", v); } catch {} applyTheme(v); }
+function closeMenu() { if (!ui.menuOpen) return; ui.menuOpen = false; const m = $("#acctmenu"); if (m) m.hidden = true; $("#acctbtn")?.setAttribute("aria-expanded", "false"); }
+document.addEventListener("click", e => { if (ui.menuOpen && !e.target.closest(".acct")) closeMenu(); });
+
+function brand(onBack, title) {
+  const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  const menu = me ? h("div", { class: "acct" },
+    h("button", { id: "acctbtn", class: "ghost acct-btn", "aria-haspopup": "true", "aria-expanded": String(ui.menuOpen), "aria-label": tr("menu.account"),
+      onclick: () => { ui.menuOpen = !ui.menuOpen; $("#acctmenu").hidden = !ui.menuOpen; $("#acctbtn").setAttribute("aria-expanded", String(ui.menuOpen)); } }, avatar(32)),
+    h("div", { id: "acctmenu", class: "menu", hidden: !ui.menuOpen },
+      h("div", { class: "menu-who" }, h("b", { text: me.isAnonymous ? firstName() : (me.displayName || "") }), h("span", { class: "muted small", text: me.isAnonymous ? tr("menu.guest") : (me.email || "") })),
+      me.isAnonymous ? h("button", { class: "menu-item", onclick: () => { closeMenu(); saveWithGoogle(); } }, tr("auth.saveGoogle")) : null,
+      h("button", { class: "menu-item", onclick: () => { setTheme(dark ? "light" : "dark"); closeMenu(); render(); } }, dark ? tr("theme.light") : tr("theme.dark")),
+      h("button", { class: "menu-item", lang: lang === "de" ? "en" : "de", onclick: () => { setLang(lang === "de" ? "en" : "de"); closeMenu(); render(); } }, tr("lang.switchTitle")),
+      h("button", { class: "menu-item", onclick: () => { closeMenu(); closeList(); history.replaceState(null, "", location.pathname); signOut(auth); } }, tr("auth.signOut")))) : null;
+  const langBtn = me ? null : h("button", { class: "ghost lang", onclick: () => { setLang(lang === "de" ? "en" : "de"); render(); }, title: tr("lang.switchTitle") }, tr("lang.switch"));
+  return h("header", { class: "brand" },
+    onBack ? svgBtn({ class: "ghost back-icon", "aria-label": tr("back"), onclick: onBack }, ICON_BACK)
+      : h("img", { class: "logo", src: "cartly-icon.svg?v=1", alt: "", width: 34, height: 34 }),
+    h("div", { class: "grow brand-text" },
+      title ? h("h1", { class: "list-title", text: title }) : [h("div", { class: "brand-name", text: "Cartly" }), h("div", { class: "brand-tag", text: tr("brand.tag") })]),
+    langBtn, menu);
+}
+
+/* ---------- legal ---------- */
+function legalView(kind) {
+  const d = legalDoc(kind, lang);
+  return [brand(() => { ui.legal = null; history.replaceState(null, "", location.pathname + (cur.id ? "#list-" + cur.id : "")); render(); }, d.title),
+    h("div", { class: "panel legal" }, ...d.sections.map(s => [h("h2", { text: s.h }), ...s.p.map(p => h("p", { text: p }))]))];
+}
+function legalFooter() {
+  if (cur.id && !ui.legal) return null;
+  const link = k => h("a", { href: "#" + k, onclick: e => { e.preventDefault(); ui.legal = k; location.hash = k; render(); scrollTo(0, 0); } }, tr("legal." + k));
+  return h("footer", { class: "foot muted small" }, link("imprint"), " · ", link("privacy"));
+}
+addEventListener("hashchange", () => { const l = legalHash(); if (l !== ui.legal) { ui.legal = l; render(); } });
+
+/* ---------- views ---------- */
+function render() {
+  const ae = document.activeElement?.id, saved = {};
+  for (const el of app.querySelectorAll("input[id],select[id]")) saved[el.id] = el.value;
+  app.replaceChildren(...[...(ui.legal ? legalView(ui.legal) : !me ? signInView() : cur.id ? listView() : homeView()), legalFooter()].filter(Boolean));
+  const sp = document.getElementById("splash");
+  if (sp && !sp.classList.contains("done")) { sp.classList.add("done"); setTimeout(() => sp.remove(), 400); }
+  // Typed values survive a redraw (live updates redraw everything); inputs new on screen keep their defaults.
+  for (const [id, v] of Object.entries(saved)) { const el = document.getElementById(id); if (el) el.value = v; }
+  if (ae) document.getElementById(ae)?.focus();
+  $("#qadd")?._sync?.();
+  document.documentElement.classList.toggle("sheet-open", !!(ui.adding || ui.edit));
+  syncOpenCount();
+}
+
+function signInView() {
+  const code = (location.hash.match(/^#join-([A-Za-z0-9]{6})$/) || [])[1];
+  const gerr = h("p", { class: "err", hidden: true });
+  const guest = h("form", { class: "panel", onsubmit: async e => {
+      e.preventDefault(); const f = e.target, name = f.gfirst.value.trim(), c = (code || f.gcode.value).toUpperCase().trim();
+      if (!name || c.length !== 6) { gerr.hidden = false; gerr.textContent = !name ? tr("signin.needName") : tr("signin.needCode"); return; }
+      f.querySelector("button[type=submit]").disabled = true;
+      guestName = name; if (!code) location.hash = "join-" + c;
+      try { const r = await signInAnonymously(auth); await updateProfile(r.user, { displayName: name }); }
+      catch (x) {
+        guestName = null; gerr.hidden = false; f.querySelector("button[type=submit]").disabled = false;
+        gerr.textContent = ["auth/operation-not-allowed", "auth/admin-restricted-operation"].includes(x.code) ? tr("signin.guestOff")
+          : x.code === "auth/network-request-failed" ? tr("signin.offline") : tr("signin.guestFailed", { code: x.code || "?" });
+      }
+    } },
+    h("h2", { text: code ? tr("signin.joinAsGuest") : tr("signin.gotCode") }),
+    h("p", { class: "muted", text: tr("signin.justName") }),
+    h("div", { class: "row" },
+      h("label", { class: "grow" }, tr("signin.firstName"), h("input", { id: "gfirst", name: "gfirst", required: true, maxlength: 30, autocomplete: "given-name", placeholder: tr("signin.namePh") })),
+      code ? null : h("label", { style: "flex:0 1 140px" }, tr("listCode"), h("input", { id: "gcode", name: "gcode", maxlength: 6, required: true, autocapitalize: "characters", placeholder: "ABC123", class: "code-input" })),
+      h("button", { class: "primary", type: "submit" }, tr("joinList"))), gerr);
+  const google = h("div", { class: "panel" },
+    h("h2", { text: code ? tr("signin.orGoogle") : tr("signin.startOwn") }),
+    h("p", { class: "muted", text: code ? tr("signin.anyDevice") : tr("signin.signInToCreate") }),
+    h("button", { class: code ? "gbtn" : "primary gbtn", onclick: googleSignIn }, tr("auth.signInGoogle")));
+  return [brand(),
+    h("div", { class: "panel hero-signin" }, h("h1", { text: code ? tr("signin.invited") : tr("signin.headline") }), h("p", { class: "muted", text: tr("signin.pitch") })),
+    ...(code ? [guest, google] : [google, guest])];
+}
+
+function homeView() {
+  const err = h("p", { class: "err", hidden: true });
+  const fail = (e, x) => { err.hidden = false; err.textContent = x.known ? x.message : tr("err.generic"); e.target.querySelector("button[type=submit]").disabled = false; };
+  const create = me.isAnonymous ? null : h("form", { class: "row", onsubmit: async e => {
+      e.preventDefault(); const n = e.target.newname.value.trim(); if (!n) return;
+      e.target.querySelector("button[type=submit]").disabled = true;
+      try { await createList(n); } catch (x) { fail(e, x); }
+    } },
+    h("label", { class: "grow" }, tr("home.newList"), h("input", { id: "newname", name: "newname", maxlength: 40, required: true, placeholder: tr("home.newListPh") })),
+    h("button", { class: "primary", type: "submit" }, tr("home.create")));
+  const join = h("form", { class: "row", onsubmit: async e => {
+      e.preventDefault(); const c = e.target.jcode.value; if (c.trim().length !== 6) return;
+      e.target.querySelector("button[type=submit]").disabled = true;
+      try { await joinByCode(c); } catch (x) { fail(e, x); }
+    } },
+    h("label", { class: "grow" }, tr("home.joinCode"), h("input", { id: "jcode", name: "jcode", maxlength: 6, required: true, autocapitalize: "characters", placeholder: "ABC123", class: "code-input" })),
+    h("button", { type: "submit" }, tr("joinList")));
+  const rows = lists.map(l => {
+    const open = l.openCount;
+    return h("button", { class: "list-row", onclick: () => openList(l.id) },
+      h("span", { class: "list-ico", "aria-hidden": "true", text: "🛒" }),
+      h("span", { class: "grow" }, h("b", { text: l.name }), h("br"),
+        h("span", { class: "muted small", text: tr("home.people", { n: (l.memberUids || []).length }) })),
+      typeof open === "number" ? h("span", { class: "pill", text: String(open) }) : null,
+      h("span", { class: "chev", "aria-hidden": "true", text: "›" }));
+  });
+  return [brand(),
+    h("section", { class: "panel" },
+      h("h3", { text: tr("home.yourLists") }),
+      !listsLoaded ? h("p", { class: "muted", text: tr("loading") })
+        : rows.length ? h("div", { class: "lists" }, rows)
+        : h("p", { class: "muted", text: me.isAnonymous ? tr("home.emptyGuest") : tr("home.empty") })),
+    h("section", { class: "panel" }, create, join, err)];
+}
+
+function itemRow(i, l) {
+  const fg = h("div", { class: "item-fg" + (i.done ? " done" : ""), role: "button", tabindex: "0", "aria-pressed": String(!!i.done),
+      onclick: () => toggleDone(i), onkeydown: e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleDone(i); } } },
+    h("span", { class: "tick", "aria-hidden": "true" }),
+    h("span", { class: "item-ico", "aria-hidden": "true", text: i.icon || CAT_ICON[i.cat] || "🛒" }),
+    h("span", { class: "grow item-name" }, i.name,
+      i.by && i.by !== me.uid && !i.done ? h("span", { class: "muted small by", text: " · " + memberName(l, i.by) }) : null),
+    i.qty ? h("span", { class: "qty num", text: i.qty }) : null);
+  fg.querySelector(".tick").innerHTML = ICON_CHECK;
+  const row = h("div", { class: "swipe item" },
+    h("div", { class: "swipe-bg left", "aria-hidden": "true", text: tr("delete") }),
+    h("div", { class: "swipe-bg right", "aria-hidden": "true", text: tr("edit") }), fg);
+  attachSwipe(row, fg, { left: () => deleteItem(i), right: () => { ui.edit = i.id; render(); } });
+  return row;
+}
+
+// The add sheet: opened by the floating +, like Monetrip's expense sheet. It stays open after each
+// item, so a whole shopping list goes in one go; Enter or "Add" saves, ✕ or a tap outside closes.
+function addSheet(l) {
+  const sugBox = h("div", { class: "sugs" });
+  const input = h("input", { id: "qadd", class: "qadd", placeholder: tr("add.ph"), autocomplete: "off", autocapitalize: "sentences", enterkeyhint: "send", maxlength: 60, "aria-label": tr("add.label") });
+  // Suggestions: items the list has bought before and that aren't on it now, most frequent first;
+  // while typing, the ones whose name contains what was typed.
+  input._sync = () => {
+    const q = recKey(parseQuick(input.value).name);
+    const have = new Set(openItems().map(i => recKey(i.name)));
+    const recents = Object.entries(l.recents || {}).filter(([k]) => !have.has(k) && (!q || k.includes(q) && k !== q))
+      .sort((a, b) => (b[1].n - a[1].n) || (b[1].last - a[1].last)).slice(0, q ? 8 : 16);
+    sugBox.replaceChildren(...(recents.length ? [h("span", { class: "lbl", text: q ? tr("add.matches") : tr("add.often") })] : []),
+      ...recents.map(([, r]) => h("button", { type: "button", class: "chip", onpointerdown: e => e.preventDefault(),
+        onclick: () => { const m = parseQuick(input.value); input.value = ""; addItem((m.qty ? m.qty + " " : "") + r.name); input.focus(); } },
+        h("span", { "aria-hidden": "true", text: r.icon || "🛒" }), " ", r.name)));
+    // Live preview of what Enter will add: emoji, name, amount.
+    const pv = $("#addpreview");
+    if (pv) { const m = parseQuick(input.value); const r = recentFor(m.name), g = guess(m.name);
+      pv.replaceChildren(...(m.name ? [h("span", { class: "item-ico", text: r?.icon || g.icon }), h("span", { class: "grow", text: m.name }), m.qty ? h("span", { class: "qty num", text: m.qty }) : null,
+        h("span", { class: "muted small", text: tr("cat." + (r?.cat || g.cat)) })] : [h("span", { class: "muted small", text: tr("add.hint") })]).filter(Boolean)); }
+  };
+  input.addEventListener("input", input._sync);
+  const close = () => { ui.adding = false; ui.justAdded = []; render(); };
+  const form = h("form", { class: "panel sheet add", onsubmit: e => { e.preventDefault(); const v = input.value.trim(); if (!v) return; input.value = ""; addItem(v); input._sync(); input.focus(); } },
+    h("div", { class: "sheet-head" },
+      h("button", { type: "button", class: "ghost x", "aria-label": tr("close"), onclick: close }, "✕"),
+      h("h2", { class: "grow", text: tr("add.title") }),
+      h("button", { class: "primary", type: "submit" }, tr("add"))),
+    input,
+    h("div", { id: "addpreview", class: "preview" }),
+    ui.justAdded?.length ? h("p", { class: "muted small just" }, tr("add.just") + " ", ui.justAdded.slice(-6).join(", ")) : null,
+    sugBox);
+  return h("div", { class: "sheet-wrap" + (ui.addAnim ? " anim" : ""), onclick: e => { if (e.target === e.currentTarget) close(); } }, form);
+}
+function openAdd() { ui.adding = true; ui.addAnim = true; ui.justAdded = []; render(); ui.addAnim = false; setTimeout(() => $("#qadd")?.focus(), 30); }
+
+function editSheet(i) {
+  const f = h("form", { class: "panel sheet edit", onsubmit: e => { e.preventDefault(); saveEdit(i, e.target); } });
+  f.dataset.icon = i.icon || "";
+  const icons = [...new Set([i.icon, guess(i.name).icon, ...Object.values(CAT_ICON)].filter(Boolean))];
+  const pick = h("div", { class: "icon-picks" }, icons.map(ic => h("button", { type: "button", class: "icon-pick" + (ic === f.dataset.icon ? " on" : ""), "aria-label": ic,
+    onclick: e => { f.dataset.icon = ic; pick.querySelectorAll(".icon-pick").forEach(b => b.classList.toggle("on", b === e.currentTarget)); } }, ic)));
+  f.append(
+    h("div", { class: "sheet-head" },
+      h("button", { type: "button", class: "ghost x", "aria-label": tr("cancel"), onclick: () => { ui.edit = null; render(); } }, "✕"),
+      h("h2", { class: "grow", text: tr("edit.title") }),
+      h("button", { class: "primary", type: "submit" }, tr("save"))),
+    h("div", { class: "row" },
+      h("label", { class: "grow" }, tr("edit.name"), h("input", { id: "ename", name: "ename", value: i.name, required: true, maxlength: 60 })),
+      h("label", { style: "flex:0 1 110px" }, tr("edit.qty"), h("input", { id: "eqty", name: "eqty", value: i.qty || "", maxlength: 16, placeholder: "2" }))),
+    h("label", {}, tr("edit.aisle"), h("select", { id: "ecat", name: "ecat" },
+      CATS.map(c => h("option", { value: c, selected: c === i.cat }, CAT_ICON[c] + " " + tr("cat." + c))))),
+    h("div", {}, h("span", { class: "lbl", text: tr("edit.icon") }), pick));
+  return h("div", { class: "sheet-wrap", onclick: e => { if (e.target === e.currentTarget) { ui.edit = null; render(); } } }, f);
+}
+
+function listView() {
+  const l = cur.list;
+  if (cur.missing && !l) return [brand(goHome), h("div", { class: "panel" }, h("p", { text: tr("list.missing") }), h("button", { onclick: goHome }, tr("back")))];
+  if (!l) return [brand(goHome, ""), h("div", { class: "panel" }, h("p", { class: "muted", text: tr("loading") }))];
+  const admin = l.createdBy === me.uid;
+  const open = openItems(), done = doneItems();
+  // Group open items by aisle, in shopping order; inside an aisle, oldest first (the order they were added).
+  const groups = CATS.map(c => [c, open.filter(i => (CATS.includes(i.cat) ? i.cat : "other") === c).sort((a, b) => (a.at || 0) - (b.at || 0))]).filter(([, g]) => g.length);
+  const share = async () => {
+    const url = inviteLink(l.code), text = tr("invite.text", { name: l.name });
+    if (navigator.share) { try { await navigator.share({ title: "Cartly", text, url }); } catch {} }
+    else { try { await navigator.clipboard.writeText(url); toast(tr("invite.copied")); } catch { prompt("", url); } }
+  };
+  const copyCode = async () => { try { await navigator.clipboard.writeText(l.code); toast(tr("invite.codeCopied")); } catch {} };
+  const people = (l.memberUids || []).map(u => memberName(l, u));
+  const editing = ui.edit && cur.items.find(i => i.id === ui.edit);
+
+  const settings = ui.settings ? h("section", { class: "panel" },
+    admin ? h("form", { class: "row", onsubmit: async e => { e.preventDefault(); await renameList(l, e.target.lname.value); ui.settings = false; render(); } },
+      h("label", { class: "grow" }, tr("list.rename"), h("input", { id: "lname", name: "lname", value: l.name, maxlength: 40, required: true })),
+      h("button", { type: "submit" }, tr("save"))) : null,
+    admin ? h("button", { class: "danger", onclick: () => { if (confirm(tr("del.confirm", { name: l.name }))) deleteList(l); } }, tr("del.button"))
+      : h("button", { class: "danger", onclick: () => { if (confirm(tr("leave.confirm", { name: l.name }))) leaveList(l); } }, tr("leave.button"))) : null;
+
+  return [brand(goHome, l.name),
+    h("section", { class: "panel invite" },
+      h("div", { class: "grow" },
+        h("span", { class: "muted small", text: tr("list.people", { n: people.length }) + ": " }), h("span", { class: "small", text: people.join(", ") })),
+      h("button", { class: "ghost code num", title: tr("invite.copyCode"), onclick: copyCode }, l.code),
+      svgBtn({ class: "ghost icon-btn", "aria-label": tr("invite.share"), title: tr("invite.share"), onclick: share }, navigator.share ? ICON_SHARE : ICON_COPY),
+      h("button", { class: "ghost icon-btn", "aria-label": tr("list.settings"), title: tr("list.settings"), "aria-expanded": String(!!ui.settings), onclick: () => { ui.settings = !ui.settings; render(); } }, "⋯")),
+    settings,
+    h("section", { class: "panel items", id: "items" },
+      !cur.loaded && !cur.items.length ? h("p", { class: "muted", text: tr("loading") })
+        : !open.length ? h("div", { class: "empty" }, h("div", { class: "empty-ico", "aria-hidden": "true", text: done.length ? "🎉" : "📝" }),
+            h("p", { class: "muted", text: done.length ? tr("list.allDone") : tr("list.empty") }))
+        : groups.map(([c, g]) => h("div", { class: "aisle" },
+            h("h3", {}, h("span", { "aria-hidden": "true", text: CAT_ICON[c] + " " }), tr("cat." + c), h("span", { class: "count", text: " " + g.length })),
+            g.map(i => itemRow(i, l))))),
+    done.length ? h("section", { class: "panel cart" },
+      h("div", { class: "cart-head" },
+        h("button", { class: "ghost cart-toggle grow", "aria-expanded": String(ui.cartOpen), onclick: () => { ui.cartOpen = !ui.cartOpen; render(); } },
+          h("span", { class: "caret" + (ui.cartOpen ? " open" : ""), "aria-hidden": "true", text: "›" }), " ", tr("cart.title", { n: done.length })),
+        h("button", { class: "ghost clear", onclick: clearCart }, tr("cart.clear"))),
+      ui.cartOpen ? done.map(i => itemRow(i, l)) : null) : null,
+    !ui.adding && !editing ? h("button", { id: "fab", class: "fab", "aria-label": tr("add.title"), onclick: openAdd }, h("span", { text: "+" })) : null,
+    ui.adding ? addSheet(l) : null,
+    editing ? editSheet(editing) : null];
+}
+
+/* ---------- open counts on the home screen ----------
+   Each list on the home screen shows how many items are still to buy. The count is kept on the
+   list document whenever its items change, so the home screen needs no extra reads. */
+let lastCount = {};
+function syncOpenCount() {
+  if (!cur.id || !cur.loaded || !cur.list) return;
+  const n = openItems().length;
+  if (cur.list.openCount === n || lastCount[cur.id] === n) return;
+  lastCount[cur.id] = n;
+  updateDoc(doc(db, "lists", cur.id), { openCount: n }).catch(() => {});
+}
+
+/* ---------- boot ---------- */
+applyTheme(getTheme());
+if ("serviceWorker" in navigator) {
+  addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+  navigator.serviceWorker.addEventListener("message", e => {
+    if (e.data?.type !== "cartly-updated") return;
+    if (!ui.edit && !ui.adding && performance.now() < 4000) location.reload();
+    else toast(tr("app.updated"), { label: tr("app.reload"), run: () => location.reload() });
+  });
+  navigator.serviceWorker.startMessages?.();
+}
+setBusy("auth", "on");
+onAuthStateChanged(auth, async user => {
+  setBusy("auth", "off");
+  me = user; unsubLists?.(); lists = []; listsLoaded = false;
+  if (!me) { closeList(); render(); return; }
+  watchLists();
+  const j = location.hash.match(/^#join-([A-Za-z0-9]{6})$/), lm = location.hash.match(/^#list-([a-z0-9]+)$/);
+  if (j) { try { await joinByCode(j[1]); } catch (e) { history.replaceState(null, "", location.pathname); render(); toast(e.known ? e.message : tr("err.generic")); } }
+  else if (lm) openList(lm[1]);
+  else render();
+});

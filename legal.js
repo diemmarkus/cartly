@@ -1,0 +1,131 @@
+// Imprint (Impressum) and privacy policy, in English and German.
+// Operator details below. This is a template, not legal advice.
+
+export const OPERATOR = {
+  name: "Markus Diem",
+  street: "Leitgebgasse 7/25",
+  city: "1050 Wien",
+  country: "AT",          // "AT" (Austria) or "DE" (Germany): picks the legal references below
+  email: "diemmarkus@gmail.com",
+  firestoreRegion: "europe-west3 (Frankfurt)",
+};
+
+const COUNTRY = { AT: { en: "Austria", de: "Österreich" }, DE: { en: "Germany", de: "Deutschland" } };
+
+const AUTHORITY = {
+  AT: {
+    en: "the Austrian Data Protection Authority (Datenschutzbehörde), Barichgasse 40–42, 1030 Vienna, dsb.gv.at",
+    de: "der österreichischen Datenschutzbehörde, Barichgasse 40–42, 1030 Wien, dsb.gv.at",
+  },
+  DE: {
+    en: "the data protection authority of your federal state, or any other EU supervisory authority",
+    de: "der Datenschutzaufsichtsbehörde deines Bundeslandes oder jeder anderen Aufsichtsbehörde in der EU",
+  },
+};
+
+// Storage on the device that the app needs to work. Strictly necessary, so no consent banner is needed
+// (§ 165 (3) TKG 2021 in Austria, § 25 (2) TDDDG in Germany). Keep this list in sync with the code.
+const STORAGE = [
+  ["Firebase (IndexedDB)", "keeps you signed in and keeps a copy of your lists so they open offline", "hält dich angemeldet und speichert eine Kopie deiner Listen, damit sie auch offline aufgehen"],
+  ["Service worker cache", "the app's own files, so it also opens offline", "die Dateien der App selbst, damit sie auch offline startet"],
+  ["ct-lang", "your language choice", "deine Sprachwahl"],
+  ["ct-theme", "your light/dark choice", "deine Wahl zwischen hell und dunkel"],
+];
+
+function imprint(l) {
+  const o = OPERATOR, c = COUNTRY[o.country]?.[l] || "";
+  const addr = [o.name, o.street, o.city + (c ? ", " + c : "")];
+  const basis = o.country === "DE"
+    ? (l === "de" ? "Angaben gemäß § 5 DDG und § 18 Abs. 2 MStV" : "Information under § 5 DDG and § 18 (2) MStV")
+    : (l === "de" ? "Informationen gemäß § 5 ECG und Offenlegung gemäß § 25 MedienG" : "Information under § 5 ECG and disclosure under § 25 MedienG");
+  return l === "de" ? {
+    title: "Impressum",
+    sections: [
+      { h: "Betreiber", p: [basis, [...addr, "E-Mail: " + o.email].join("\n")] },
+      { h: "Zweck", p: ["Cartly ist ein persönliches Projekt von mir: eine kleine App für gemeinsame Einkaufslisten. Ich verfolge damit keine kommerziellen Interessen, es gibt keine Werbung und keine kostenpflichtigen Funktionen.", "Ich hoffe, du hast Freude mit Cartly!"] },
+      ...(o.country === "AT" ? [{ h: "Grundlegende Richtung", p: ["Werkzeug für gemeinsame Einkaufslisten. Keine redaktionellen Inhalte."] }] : []),
+      ...(o.country === "DE" ? [{ h: "Verantwortlich für den Inhalt", p: [o.name + ", Anschrift wie oben"] }] : []),
+      { h: "Haftung", p: ["Alle Angaben ohne Gewähr. Für Inhalte verlinkter Seiten sind deren Betreiber verantwortlich."] },
+    ],
+  } : {
+    title: "Imprint",
+    sections: [
+      { h: "Operator", p: [basis, [...addr, "Email: " + o.email].join("\n")] },
+      { h: "Purpose", p: ["Cartly is a personal project of mine: a small app for shared grocery lists. I have no commercial interest in it, and there are no ads and no paid features.", "I hope you enjoy Cartly!"] },
+      ...(o.country === "AT" ? [{ h: "Editorial line", p: ["A tool for shared grocery lists. No editorial content."] }] : []),
+      ...(o.country === "DE" ? [{ h: "Responsible for content", p: [o.name + ", address as above"] }] : []),
+      { h: "Liability", p: ["All information without guarantee. Operators of linked sites are responsible for their content."] },
+    ],
+  };
+}
+
+function privacy(l) {
+  const o = OPERATOR, c = COUNTRY[o.country]?.[l] || "", auth = AUTHORITY[o.country]?.[l] || AUTHORITY.DE[l];
+  const contact = `${o.name}, ${o.street}, ${o.city}${c ? ", " + c : ""}, ${o.email}`;
+  const storage = STORAGE.map(([k, en, de]) => `• ${k}: ${l === "de" ? de : en}`);
+  return l === "de" ? {
+    title: "Datenschutzerklärung",
+    sections: [
+      { h: "Verantwortlicher", p: [contact] },
+      { h: "Kurz gesagt", p: ["Cartly speichert nur, was für eure gemeinsamen Einkaufslisten nötig ist. Kein Tracking, keine Analyse-Tools, keine Werbung, kein Verkauf von Daten."] },
+      { h: "Welche Daten wir verarbeiten", p: [
+        "Konto: Wenn du dich mit Google anmeldest, erhalten wir deinen Namen, deine E-Mail-Adresse, dein Profilbild und eine technische Nutzer-ID von Google. Als Gast speichern wir nur den Vornamen, den du eingibst, und eine anonyme Nutzer-ID.",
+        "Listen: Listenname, Listencode, die Namen der Mitglieder sowie die Einträge (Artikel, Menge, Kategorie, wer ihn hinzugefügt und wer ihn abgehakt hat) und häufig gekaufte Artikel als Vorschläge.",
+        "Alle Mitglieder einer Liste sehen diese Daten, einschließlich deines Namens. Wer den Einladungslink oder Listencode hat, kann der Liste beitreten.",
+      ] },
+      { h: "Zweck und Rechtsgrundlage", p: [
+        "Wir verarbeiten diese Daten, um dir die App bereitzustellen, die du nutzen willst (Art. 6 Abs. 1 lit. b DSGVO). Server-Protokolle beim Hosting dienen dem sicheren Betrieb (berechtigtes Interesse, Art. 6 Abs. 1 lit. f DSGVO).",
+        "Du bist weder gesetzlich noch vertraglich verpflichtet, Daten anzugeben; ohne Anmeldung (mit Google oder als Gast) kannst du Cartly aber nicht nutzen.",
+      ] },
+      { h: "Dienste, die wir nutzen", p: [
+        `Firebase Authentication und Cloud Firestore (Google Ireland Ltd., Gordon House, Barrow Street, Dublin 4, Irland): Anmeldung und Speicherung der Listen. Die Datenbank liegt in der Region ${o.firestoreRegion}. Der Programmcode von Firebase wird von Servern von Google (www.gstatic.com) geladen, dein Google-Profilbild ebenfalls von Google; dabei wird deine IP-Adresse an Google übermittelt.`,
+        "GitHub Pages (GitHub B.V., Niederlande, Tochter der GitHub Inc., USA): Hosting der Website. Beim Aufruf verarbeitet GitHub technisch notwendige Daten wie deine IP-Adresse.",
+        "Google und GitHub sind nach dem EU-US Data Privacy Framework zertifiziert; eine Übermittlung in die USA stützt sich darauf (Art. 45 DSGVO) sowie auf Standardvertragsklauseln.",
+      ] },
+      { h: "Speicherung auf deinem Gerät", p: ["Schriftarten werden von Cartly selbst ausgeliefert, nicht von Google. Cartly setzt keine Tracking-Cookies. Im Browser-Speicher liegen nur Daten, die für die Funktion nötig sind:", ...storage] },
+      { h: "Speicherdauer", p: [
+        "Listen bleiben gespeichert, bis die Person, die die Liste erstellt hat, sie löscht; dabei werden alle Einträge mitgelöscht. Einzelne Einträge können jederzeit gelöscht werden.",
+        "Dein Konto und deine Daten löschen wir auf Anfrage per E-Mail.",
+      ] },
+      { h: "Deine Rechte", p: [
+        "Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch (Art. 15–21 DSGVO). Schreib dafür einfach an " + o.email + ".",
+        "Du kannst dich außerdem bei einer Aufsichtsbehörde beschweren, etwa bei " + auth + ".",
+        "Es findet keine automatisierte Entscheidungsfindung oder Profilbildung statt.",
+      ] },
+      { h: "Stand", p: ["December 2026"] },
+    ],
+  } : {
+    title: "Privacy policy",
+    sections: [
+      { h: "Controller", p: [contact] },
+      { h: "In short", p: ["Cartly stores only what it needs for your shared grocery lists. No tracking, no analytics, no ads, and no selling of data."] },
+      { h: "What data we process", p: [
+        "Account: if you sign in with Google, we receive your name, email address, profile picture and a technical user ID from Google. As a guest, we only store the first name you enter and an anonymous user ID.",
+        "Lists: list name, list code, the names of its members, plus the items (name, quantity, category, who added and who ticked them) and frequently bought items as suggestions.",
+        "Everyone on a list can see its data, including your name. Anyone with the invite link or list code can join the list.",
+      ] },
+      { h: "Purpose and legal basis", p: [
+        "We process this data to provide the app you choose to use (Art. 6 (1)(b) GDPR). Hosting server logs keep the service secure (legitimate interest, Art. 6 (1)(f) GDPR).",
+        "You are not required by law or contract to provide data, but you can't use Cartly without signing in (with Google or as a guest).",
+      ] },
+      { h: "Services we use", p: [
+        `Firebase Authentication and Cloud Firestore (Google Ireland Ltd., Gordon House, Barrow Street, Dublin 4, Ireland): sign-in and storing lists. The database is in the ${o.firestoreRegion} region. The Firebase program code is loaded from Google's servers (www.gstatic.com), and so is your Google profile picture; both send your IP address to Google.`,
+        "GitHub Pages (GitHub B.V., Netherlands, a subsidiary of GitHub Inc., USA): hosting the website. When you visit, GitHub processes technically necessary data such as your IP address.",
+        "Google and GitHub are certified under the EU-US Data Privacy Framework; transfers to the USA rely on it (Art. 45 GDPR) and on standard contractual clauses.",
+      ] },
+      { h: "Storage on your device", p: ["Fonts are served by Cartly itself, not by Google. Cartly sets no tracking cookies. Browser storage only holds what the app needs to work:", ...storage] },
+      { h: "How long we keep data", p: [
+        "Lists are kept until the person who created the list deletes it, which also deletes all its items. Single items can be deleted at any time.",
+        "We delete your account and data on request by email.",
+      ] },
+      { h: "Your rights", p: [
+        "You have the right to access, rectification, erasure, restriction of processing, data portability and to object (Art. 15–21 GDPR). Just write to " + o.email + ".",
+        "You can also lodge a complaint with a supervisory authority, for example " + auth + ".",
+        "There is no automated decision-making or profiling.",
+      ] },
+      { h: "Last updated", p: ["December 2026"] },
+    ],
+  };
+}
+
+export const legalDoc = (kind, lang) => (kind === "imprint" ? imprint : privacy)(lang === "de" ? "de" : "en");
