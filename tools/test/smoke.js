@@ -78,15 +78,35 @@ fs.mkdirSync(OUT, { recursive: true });
     await milkRow.locator(".qty-step").nth(0).click(); await p.waitForTimeout(200);
     ok("− down to 1 clears the amount and hides the buttons", (await milkQ()).qty === "" && !(await milkQ()).done && await milkRow.locator(".qty-step").count() === 0);
 
-    // Long press: move the item to another category (not ticked; sheet stays open after lifting)
-    const kb = await p.locator(".items .swipe", { hasText: "Kaffee" }).locator(".item-name").boundingBox();
-    await p.mouse.move(kb.x + 10, kb.y + kb.height / 2); await p.mouse.down(); await p.waitForTimeout(650); await p.mouse.up(); await p.waitForTimeout(300);
+    // Long press on a grouped list: lift the row, drag it onto another category, drop (not ticked)
+    const kRow = async () => { for (const e of await p.$$(".items .item-fg")) if ((await e.$eval(".item-name", n => n.firstChild.textContent)) === "Kaffee") return e; };
+    await (await kRow()).evaluate(e => e.scrollIntoView({ block: "center" })); await p.waitForTimeout(300);
+    const kb = await (await kRow()).boundingBox();
+    await p.mouse.move(kb.x + 60, kb.y + kb.height / 2); await p.mouse.down(); await p.waitForTimeout(650);
+    ok("long press lifts the row", await p.$(".swipe.lifted") !== null);
+    const dairy = await p.$('#items .aisle[data-cat="dairy"]'); const db0 = await dairy.boundingBox();
+    for (let k = 1; k <= 12; k++) await p.mouse.move(kb.x + 60, kb.y + kb.height / 2 + (db0.y + db0.height / 2 - kb.y - kb.height / 2) * k / 12);
+    ok("the category under the finger lights up", await p.$('#items .aisle[data-cat="dairy"].drop-here') !== null);
+    await shot("drag");
+    await p.mouse.up(); await p.waitForTimeout(400);
     const kaffeeQ = () => p.evaluate(() => [...window.__store].find(([k, v]) => k.startsWith("lists/l1/items/") && v.name === "Kaffee")[1]);
-    ok("long press opens move-to-category (item not ticked)", await p.$(".sheet.move") !== null && !(await kaffeeQ()).done);
-    await shot("move-sheet");
-    await p.click(".sheet.move .chip:has-text('Snacks')"); await p.waitForTimeout(300);
     const kfm = await kaffeeQ();
-    ok("picked category saved as hand-picked and remembered", kfm.cat === "snacks" && kfm.catSet === true && (await p.evaluate(() => JSON.parse(localStorage.getItem("ct-cats") || "{}").kaffee)) === "snacks" && await p.$(".sheet.move") === null);
+    ok("dropping moves it there (hand-picked, remembered, not ticked)", kfm.cat === "dairy" && kfm.catSet === true && !kfm.done && (await p.evaluate(() => JSON.parse(localStorage.getItem("ct-cats") || "{}").kaffee)) === "dairy" && await p.$(".swipe.lifted") === null && await p.$(".sheet") === null);
+    // Same with a real touch (Android): the page must not scroll away and the drop must land
+    const cdp = await p.context().newCDPSession(p);
+    await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
+    const tRow = async () => { for (const e of await p.$$(".items .item-fg")) if ((await e.$eval(".item-name", n => n.firstChild.textContent)) === "Tomaten") return e; };
+    await (await tRow()).evaluate(e => e.scrollIntoView({ block: "center" })); await p.waitForTimeout(300);
+    const tb = await (await tRow()).boundingBox(), sy0 = await p.evaluate(() => scrollY);
+    const tx = tb.x + 60, ty = tb.y + tb.height / 2;
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: tx, y: ty }] }); await p.waitForTimeout(650);
+    const dr = await (await p.$('#items .aisle[data-cat="dairy"]')).boundingBox(), toY = dr.y + dr.height / 2;
+    for (let k = 1; k <= 12; k++) { await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: tx, y: ty + (toY - ty) * k / 12 }] }); await p.waitForTimeout(16); }
+    const sy1 = await p.evaluate(() => scrollY), lit = await p.$('#items .aisle[data-cat="dairy"].drop-here') !== null;
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await p.waitForTimeout(400);
+    const tom = await p.evaluate(() => window.__store.get("lists/l1/items/i2"));
+    ok("touch drag: no page scroll, drop lands", lit && Math.abs(sy1 - sy0) < 40 && tom.cat === "dairy" && !tom.done);
+    await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: false });
 
     const l1 = await p.evaluate(() => window.__store.get("lists/l1"));
     ok("suggestion counts remembered", l1.recents.milch.n === 6 && l1.recents.hafermilch?.n === 1 && l1.openCount === 5);

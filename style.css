@@ -302,3 +302,11 @@ html{scrollbar-gutter:stable}
 /* several items typed with commas: one compact preview line */
 .many{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:14px}
 .many-item{white-space:nowrap}
+/* drag an item into another category */
+.swipe.lifted{z-index:20;overflow:visible}
+.swipe.lifted .item-fg{transition:none;z-index:20;border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,.22);background:var(--surface);opacity:.97}
+.swipe.lifted .swipe-bg{visibility:hidden}
+.aisle{position:relative}
+.aisle.drop-here::after{content:"";position:absolute;inset:0 -8px;border-radius:12px;pointer-events:none;z-index:3;background:color-mix(in srgb,var(--accent) 10%,transparent);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--accent) 60%,transparent)}
+.aisle.drop-here.drop-home::after{display:none}
+.aisle.drop-here h3{color:var(--accent-text)}

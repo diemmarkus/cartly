@@ -3,10 +3,10 @@ import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signI
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, query, where, onSnapshot, getDoc, setDoc as fsSet, updateDoc as fsUpdate, deleteDoc as fsDelete, arrayUnion, deleteField }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=35";
-import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=35";
-import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=35";
-import { legalDoc } from "./legal.js?v=35";
+import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=36";
+import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=36";
+import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=36";
+import { legalDoc } from "./legal.js?v=36";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -477,6 +477,7 @@ function attachSwipe(row, fg, { left, right, hold }) {
   // A long press opens the edit sheet. The click that follows the finger lifting is swallowed
   // (wherever it lands after the redraw), so the item isn't ticked and the new sheet doesn't close.
   const fireHold = () => {
+    const p0 = { pointerId: pid, y: y0 };
     timer = 0; pid = null; lock = null; row.classList.remove("holding");
     const swallow = ev => { ev.preventDefault(); ev.stopPropagation(); };
     document.addEventListener("click", swallow, { capture: true, once: true });
@@ -484,7 +485,7 @@ function attachSwipe(row, fg, { left, right, hold }) {
     document.addEventListener("pointerup", off, { capture: true, once: true });
     document.addEventListener("pointercancel", off, { capture: true, once: true });
     navigator.vibrate?.(15);
-    hold();
+    hold(p0);
   };
   if (hold) fg.addEventListener("contextmenu", e => e.preventDefault());
   fg.addEventListener("pointerdown", e => {
@@ -602,6 +603,7 @@ addEventListener("hashchange", () => { const l = legalHash(); if (l !== ui.legal
 
 /* ---------- views ---------- */
 function render() {
+  if (drag) { drag.pending = true; return; } // never rebuild the page under a finger that is dragging a row
   const ae = document.activeElement?.id, saved = {};
   for (const el of app.querySelectorAll("input[id],select[id]")) saved[el.id] = el.value;
   const tabs = me && !ui.legal && !ui.share;
@@ -728,7 +730,10 @@ function itemRow(i, l) {
     h("div", { class: "swipe-bg left", "aria-hidden": "true", text: tr("delete") }),
     h("div", { class: "swipe-bg right", "aria-hidden": "true", text: tr("edit") }), fg);
   const edit = () => { ui.edit = i.id; render(); };
-  attachSwipe(row, fg, { left: () => deleteItem(i), right: edit, hold: () => { ui.move = i.id; render(); } });
+  attachSwipe(row, fg, { left: () => deleteItem(i), right: edit, hold: i.done ? null : p0 => {
+    // Grouped list: pick the row up and drag it into another category. Flat list: the category picker.
+    if (row.closest(".aisle.flat") || !row.closest(".aisle")) { ui.move = i.id; render(); } else startDrag(i, row, fg, p0);
+  } });
   return row;
 }
 
@@ -800,6 +805,47 @@ function editSheet(i) {
   return h("div", { class: "sheet-wrap", onclick: e => { if (e.target === e.currentTarget) { ui.edit = null; ui.editIcon = null; render(); } } }, f);
 }
 
+/* ---------- drag an item into another category (long press on a grouped list) ----------
+   The lifted row follows the finger; the category under it lights up; letting go there moves the
+   item (a hand-picked category, remembered). Near the top or bottom edge the page scrolls along.
+   While dragging, page redraws wait (render() is held back) and touch scrolling is blocked. */
+let drag = null;
+function startDrag(i, row, fg, { pointerId, y }) {
+  const aisles = [...document.querySelectorAll("#items .aisle[data-cat]")];
+  if (!aisles.length) return;
+  drag = { i, row, fg, y0: y, y: y, s0: scrollY, target: row.closest(".aisle"), raf: 0, pending: false };
+  row.classList.add("lifted"); drag.target.classList.add("drop-here", "drop-home");
+  const place = () => {
+    fg.style.transform = `translateY(${drag.y - drag.y0 + scrollY - drag.s0}px) scale(1.02)`;
+    // The category under the finger; above the first or below the last one counts as that one.
+    let t = aisles.find(a => { const r = a.getBoundingClientRect(); return drag.y >= r.top && drag.y < r.bottom; });
+    if (!t) t = drag.y < aisles[0].getBoundingClientRect().top ? aisles[0] : aisles[aisles.length - 1];
+    if (t !== drag.target) { drag.target.classList.remove("drop-here"); t.classList.add("drop-here"); drag.target = t; navigator.vibrate?.(5); }
+  };
+  const tick = () => { // auto-scroll near the edges (the tab bar covers the bottom)
+    const edge = 90, bottom = innerHeight - 110;
+    const v = drag.y < edge ? -Math.ceil((edge - drag.y) / 6) : drag.y > bottom ? Math.ceil((drag.y - bottom) / 6) : 0;
+    if (v) { scrollBy(0, v); place(); }
+    drag.raf = requestAnimationFrame(tick);
+  };
+  const move = e => { if (e.pointerId !== pointerId) return; drag.y = e.clientY; place(); };
+  const noScroll = e => { if (e.cancelable) e.preventDefault(); };
+  const end = e => {
+    if (e.pointerId !== pointerId) return;
+    removeEventListener("pointermove", move); removeEventListener("pointerup", end); removeEventListener("pointercancel", end);
+    removeEventListener("touchmove", noScroll, { passive: false });
+    cancelAnimationFrame(drag.raf);
+    const to = e.type === "pointerup" ? drag.target.dataset.cat : null, from = i.cat || "other";
+    document.querySelectorAll(".drop-here,.drop-home").forEach(a => a.classList.remove("drop-here", "drop-home"));
+    row.classList.remove("lifted"); fg.style.transform = "";
+    drag = null;
+    if (to && to !== from) moveItem(i, to); else render();
+  };
+  addEventListener("pointermove", move); addEventListener("pointerup", end); addEventListener("pointercancel", end);
+  addEventListener("touchmove", noScroll, { passive: false });
+  place(); drag.raf = requestAnimationFrame(tick);
+}
+
 // Long press on an item: move it to another category. Categories on this list come first, then the
 // other aisles, then your own; or type a new one. A move counts as a hand-picked category (catSet),
 // is remembered for that item, and turns the category headings on.
@@ -869,7 +915,7 @@ function listView() {
         // Counted over the whole list (cart included), so ticking items never flips the layout.
         // …unless someone chose a category by hand: then the list always shows its categories.
         : cur.items.length <= GROUP_MIN && !cur.items.some(i => i.catSet) ? h("div", { class: "aisle flat" }, open.slice().sort((a, b) => (a.at || 0) - (b.at || 0)).map(i => itemRow(i, l)))
-        : groups.map(([c, g]) => h("div", { class: "aisle" },
+        : groups.map(([c, g]) => h("div", { class: "aisle", "data-cat": c },
             h("h3", {}, catLabel(c), h("span", { class: "count", text: " " + g.length })),
             g.map(i => itemRow(i, l))))),
     done.length ? h("section", { class: "panel cart" },
