@@ -37,4 +37,4 @@ Shared grocery lists, built as a sibling of MoneTrip (diemmarkus/monetrip) with 
 
 ## Taste
 
-Same as MoneTrip: mobile first, dense but tappable, few toasts, icons over text where obvious. Accent green `#52e08d` with dark ink `#053b1f`.
+Same as MoneTrip: mobile first, dense but tappable, few toasts, icons over text where obvious. Logo: market bag with leaf, violet `#5B21B6` (cartly-icon.svg, cartly-mark.svg uses currentColor, cartly-maskable.svg; source files and generator in the project files `cartly-logo/`). Wordmark lowercase "cartly", Plus Jakarta Sans 800, -0.03em. Accent `#5B21B6` light / `#7c3aed` dark, white ink.

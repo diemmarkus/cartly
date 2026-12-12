@@ -5,21 +5,21 @@
 *,*::before,*::after{box-sizing:border-box}
 /* Layout: a single narrow column — lists on the home screen, then one list grouped by aisle, with a floating + to add. */
 :root{
-  --bg:#f3f5f2; --surface:#ffffff; --ink:#13201a; --muted:#55635c; --line:#d8e0da;
-  --accent:#52e08d; --accent-ink:#053b1f; --accent-soft:#dcf7e7; --accent-text:#127a3f;
-  --danger:#b23a2e; --done:#8a978f;
+  --bg:#f5f4f8; --surface:#ffffff; --ink:#1a1625; --muted:#5f5a6b; --line:#e0dce8;
+  --accent:#5B21B6; --accent-ink:#ffffff; --accent-soft:#ede7fa; --accent-text:#5B21B6;
+  --danger:#b23a2e; --done:#9a95a6;
   --display:"Plus Jakarta Sans",ui-sans-serif,system-ui,sans-serif;
   --body:"Figtree",ui-sans-serif,system-ui,sans-serif;
   --mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --bg:#0f1512; --surface:#17201b; --ink:#e5eee8; --muted:#93a39a; --line:#29362f;
-  --accent:#52e08d; --accent-ink:#053b1f; --accent-soft:#123823; --accent-text:#52e08d;
-  --danger:#f08a7e; --done:#6b7a72; color-scheme:dark;}}
+  --bg:#121019; --surface:#1b1825; --ink:#ece9f3; --muted:#9c96aa; --line:#2e2a3a;
+  --accent:#7c3aed; --accent-ink:#ffffff; --accent-soft:#2b2142; --accent-text:#b79cff;
+  --danger:#f08a7e; --done:#6f6a7c; color-scheme:dark;}}
 :root[data-theme="dark"]{
-  --bg:#0f1512; --surface:#17201b; --ink:#e5eee8; --muted:#93a39a; --line:#29362f;
-  --accent:#52e08d; --accent-ink:#053b1f; --accent-soft:#123823; --accent-text:#52e08d;
-  --danger:#f08a7e; --done:#6b7a72; color-scheme:dark;}
+  --bg:#121019; --surface:#1b1825; --ink:#ece9f3; --muted:#9c96aa; --line:#2e2a3a;
+  --accent:#7c3aed; --accent-ink:#ffffff; --accent-soft:#2b2142; --accent-text:#b79cff;
+  --danger:#f08a7e; --done:#6f6a7c; color-scheme:dark;}
 body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--body)}
 .wrap{max-width:720px;margin:0 auto;padding-block:16px 110px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:14px}
 h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance;line-height:1.15}
@@ -51,7 +51,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .brand{display:flex;align-items:center;gap:10px;min-height:48px}
 .brand .logo{flex:none;border-radius:9px}
 .brand-text{display:flex;flex-direction:column;gap:0}
-.brand-name{font:700 22px/1.1 var(--display);letter-spacing:-.01em;color:var(--accent-text)}
+.brand-name{font:800 24px/1.05 var(--display);letter-spacing:-.03em;color:var(--accent-text)}
 .brand-tag{font-size:13px;color:var(--muted);font-style:italic}
 .list-title{font-size:24px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .back-icon{width:40px;height:40px;display:grid;place-items:center;margin-left:-8px;color:var(--ink)}
@@ -104,7 +104,7 @@ button.ghost.lang{font-family:var(--mono);font-size:12px;letter-spacing:.06em;pa
 .item-fg.done .qty{background:none;color:var(--done)}
 .swipe-bg{position:absolute;inset:0;display:flex;align-items:center;padding:0 18px;font-weight:600;font-size:14px;opacity:0;color:#fff}
 .swipe-bg.left{justify-content:flex-end;background:var(--danger)}
-.swipe-bg.right{justify-content:flex-start;background:var(--accent-text)}
+.swipe-bg.right{justify-content:flex-start;background:var(--accent)}
 .swipe[data-dir="left"] .swipe-bg.left,.swipe[data-dir="right"] .swipe-bg.right{opacity:.6}
 .swipe.armed[data-dir="left"] .swipe-bg.left,.swipe.armed[data-dir="right"] .swipe-bg.right,.swipe.leaving .swipe-bg.left{opacity:1}
 @media (prefers-reduced-motion:no-preference){.item-fg{transition:transform .2s ease}.item-fg.dragging{transition:none}.tick{transition:background .15s,border-color .15s}}
@@ -160,8 +160,8 @@ html.sheet-open,html.sheet-open body{overflow:hidden}
 /* Splash (first load only) */
 #splash{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:var(--bg);color:var(--accent-text);text-align:center;transition:opacity .3s ease,visibility .3s}
 #splash.done{opacity:0;visibility:hidden;pointer-events:none}
-.sp-mark{width:96px;height:82px;margin-bottom:8px;overflow:visible}
-.sp-name{font:700 34px/1.1 var(--display);letter-spacing:-.01em}
+.sp-mark{width:96px;height:96px;margin-bottom:4px;overflow:visible}
+.sp-name{font:800 36px/1.1 var(--display);letter-spacing:-.03em}
 .sp-dots{display:flex;gap:7px;margin-top:22px}
 .sp-dots i{width:7px;height:7px;border-radius:50%;background:var(--accent-text);opacity:.25}
 @media (prefers-reduced-motion:no-preference){
@@ -170,7 +170,7 @@ html.sheet-open,html.sheet-open body{overflow:hidden}
   .sp-dots i:nth-child(2){animation-delay:.15s}
   .sp-dots i:nth-child(3){animation-delay:.3s}
 }
-@keyframes sp-roll{0%,100%{transform:translateX(-6px)}50%{transform:translateX(6px)}}
+@keyframes sp-roll{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
 @keyframes sp-dot{0%,100%{opacity:.25}50%{opacity:1}}
 
 /* One-time "install as an app" card on the home screen */

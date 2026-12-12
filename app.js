@@ -3,10 +3,10 @@ import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signI
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, query, where, onSnapshot, getDoc, setDoc as fsSet, updateDoc as fsUpdate, deleteDoc as fsDelete, arrayUnion, deleteField }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig } from "./firebase-config.js?v=4";
-import { CATS, CAT_ICON, guess, parseQuick, itemKey } from "./items.js?v=4";
-import { t as tr, lang, setLang, locale } from "./i18n.js?v=4";
-import { legalDoc } from "./legal.js?v=4";
+import { firebaseConfig } from "./firebase-config.js?v=5";
+import { CATS, CAT_ICON, guess, parseQuick, itemKey } from "./items.js?v=5";
+import { t as tr, lang, setLang, locale } from "./i18n.js?v=5";
+import { legalDoc } from "./legal.js?v=5";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -300,7 +300,7 @@ function getTheme() { try { return localStorage.getItem("ct-theme") || "system";
 function applyTheme(v) {
   if (v === "light" || v === "dark") document.documentElement.dataset.theme = v; else delete document.documentElement.dataset.theme;
   const dark = v === "dark" || (v !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
-  document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.content = dark ? "#0f1512" : "#f3f5f2");
+  document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.content = dark ? "#121019" : "#f5f4f8");
 }
 function setTheme(v) { try { v === "system" ? localStorage.removeItem("ct-theme") : localStorage.setItem("ct-theme", v); } catch {} applyTheme(v); }
 function closeMenu() { if (!ui.menuOpen) return; ui.menuOpen = false; const m = $("#acctmenu"); if (m) m.hidden = true; $("#acctbtn")?.setAttribute("aria-expanded", "false"); }
@@ -321,9 +321,9 @@ function brand(onBack, title) {
   const langBtn = me ? null : h("button", { class: "ghost lang", onclick: () => { setLang(lang === "de" ? "en" : "de"); render(); }, title: tr("lang.switchTitle") }, tr("lang.switch"));
   return h("header", { class: "brand" },
     onBack ? svgBtn({ class: "ghost back-icon", "aria-label": tr("back"), onclick: onBack }, ICON_BACK)
-      : h("img", { class: "logo", src: "cartly-icon.svg?v=1", alt: "", width: 34, height: 34 }),
+      : h("img", { class: "logo", src: "cartly-icon.svg?v=2", alt: "", width: 36, height: 36 }),
     h("div", { class: "grow brand-text" },
-      title ? h("h1", { class: "list-title", text: title }) : [h("div", { class: "brand-name", text: "Cartly" }), h("div", { class: "brand-tag", text: tr("brand.tag") })]),
+      title ? h("h1", { class: "list-title", text: title }) : [h("div", { class: "brand-name", text: "cartly" }), h("div", { class: "brand-tag", text: tr("brand.tag") })]),
     langBtn, menu);
 }
 
