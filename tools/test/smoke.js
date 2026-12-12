@@ -141,6 +141,7 @@ fs.mkdirSync(OUT, { recursive: true });
     await p.click(".tab[data-tab=lists]"); await p.waitForTimeout(200);
     await p.fill("#newname", "Weekend"); await p.click("form.row button[type=submit]"); await p.waitForTimeout(900);
     ok("new list opens", (await p.textContent(".list-title")) === "Weekend");
+    await shot("empty");
     await p.click(".empty.tappable"); await p.waitForTimeout(300);
     ok("tapping the empty list opens the add sheet", await p.$(".sheet.add") !== null);
     await p.fill("#qadd", "Pizza"); await p.keyboard.press("Enter"); await p.waitForTimeout(400); await p.click(".sheet-head .x"); await p.waitForTimeout(200);
