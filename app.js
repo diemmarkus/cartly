@@ -3,10 +3,10 @@ import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signI
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, query, where, onSnapshot, getDoc, setDoc as fsSet, updateDoc as fsUpdate, deleteDoc as fsDelete, arrayUnion, deleteField }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=13";
-import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=13";
-import { t as tr, lang, setLang, locale } from "./i18n.js?v=13";
-import { legalDoc } from "./legal.js?v=13";
+import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=14";
+import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=14";
+import { t as tr, lang, setLang, locale } from "./i18n.js?v=14";
+import { legalDoc } from "./legal.js?v=14";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -105,6 +105,9 @@ function svgBtn(attrs, svg) { const b = h("button", attrs); b.innerHTML = svg; r
 const ICON_BACK = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
 const ICON_SHARE = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>';
 const ICON_COPY = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
+// Empty-state illustrations (from the logo thread). Inline so they follow the colour tokens in light and dark.
+const ART_EMPTY = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 120 120\" width=\"112\" height=\"112\" fill=\"none\" aria-hidden=\"true\"><circle cx=\"60\" cy=\"62\" r=\"50\" fill=\"var(--accent-soft, #ede7fa)\"/><g transform=\"translate(8 8)\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M38 40V33a12 12 0 0 1 24 0v7\" stroke=\"var(--accent-text, #5B21B6)\" stroke-width=\"4.5\" fill=\"none\"/><path d=\"M24 40H76L71 82Q70.5 86 66.5 86H33.5Q29.5 86 29 82Z\" fill=\"var(--surface, #ffffff)\" stroke=\"var(--accent-text, #5B21B6)\" stroke-width=\"4.5\"/><path d=\"M50 76C39 72 39 57 50 50C61 57 61 72 50 76Z\" fill=\"var(--accent-soft, #ede7fa)\"/><path d=\"M50 76V60\" stroke=\"var(--accent-text, #5B21B6)\" stroke-width=\"2.5\" opacity=\"0.5\"/></g><circle cx=\"88\" cy=\"36\" r=\"15\" fill=\"var(--accent, #5B21B6)\" stroke=\"var(--surface, #ffffff)\" stroke-width=\"4\"/><path d=\"M88 29v14M81 36h14\" stroke=\"#ffffff\" stroke-width=\"4\" stroke-linecap=\"round\"/></svg>";
+const ART_DONE = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 120 120\" width=\"112\" height=\"112\" fill=\"none\" aria-hidden=\"true\"><circle cx=\"60\" cy=\"62\" r=\"50\" fill=\"var(--accent-soft, #ede7fa)\"/><g fill=\"var(--accent-text, #5B21B6)\" opacity=\"0.45\"><circle cx=\"22\" cy=\"40\" r=\"3\"/><circle cx=\"100\" cy=\"74\" r=\"3\"/><circle cx=\"30\" cy=\"96\" r=\"2.5\"/><rect x=\"96\" y=\"20\" width=\"6\" height=\"6\" rx=\"1.5\" transform=\"rotate(20 99 23)\"/><rect x=\"16\" y=\"64\" width=\"5\" height=\"5\" rx=\"1.5\" transform=\"rotate(-15 18 66)\"/></g><g transform=\"translate(8 8)\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M38 40V33a12 12 0 0 1 24 0v7\" stroke=\"var(--accent, #5B21B6)\" stroke-width=\"5\" fill=\"none\"/><path d=\"M24 40H76L71 82Q70.5 86 66.5 86H33.5Q29.5 86 29 82Z\" fill=\"var(--accent, #5B21B6)\" stroke=\"var(--accent, #5B21B6)\" stroke-width=\"3\"/><path d=\"M50 76C39 72 39 57 50 50C61 57 61 72 50 76Z\" fill=\"var(--surface, #ffffff)\"/><path d=\"M50 76V60\" stroke=\"var(--accent, #5B21B6)\" stroke-width=\"2.5\"/></g><circle cx=\"88\" cy=\"36\" r=\"15\" fill=\"var(--surface, #ffffff)\" stroke=\"var(--accent, #5B21B6)\" stroke-width=\"4\"/><path d=\"M81 36.5l5 5 9-10\" stroke=\"var(--accent, #5B21B6)\" stroke-width=\"4\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>";
 const ICON_LINK = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.5 1.5"/><path d="M14 10a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.5-1.5"/></svg>';
 const ICON_CHECK = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 
@@ -647,7 +650,7 @@ function listView() {
     settings,
     h("section", { class: "panel items", id: "items" },
       !cur.loaded && !cur.items.length ? h("p", { class: "muted", text: tr("loading") })
-        : !open.length ? h("div", { class: "empty" }, h("div", { class: "empty-ico", "aria-hidden": "true", text: done.length ? "🎉" : "📝" }),
+        : !open.length ? h("div", { class: "empty" }, (() => { const d = h("div", { class: "empty-ico", "aria-hidden": "true" }); d.innerHTML = done.length ? ART_DONE : ART_EMPTY; return d; })(),
             h("p", { class: "muted", text: done.length ? tr("list.allDone") : tr("list.empty") }))
         : groups.map(([c, g]) => h("div", { class: "aisle" },
             h("h3", {}, h("span", { "aria-hidden": "true", text: CAT_ICON[c] + " " }), tr("cat." + c), h("span", { class: "count", text: " " + g.length })),

@@ -87,7 +87,8 @@ button.ghost.lang{font-family:var(--mono);font-size:12px;letter-spacing:.06em;pa
 .aisle:first-child h3{padding-top:2px}
 .aisle .count{color:var(--done);font-family:var(--mono);letter-spacing:0}
 .empty{display:flex;flex-direction:column;align-items:center;gap:6px;padding:26px 0;text-align:center}
-.empty-ico{font-size:40px}
+.empty-ico{width:112px;height:112px;display:grid;place-items:center}
+.empty-ico svg{width:112px;height:112px;display:block}
 
 /* Item rows: tap = tick off, swipe left = delete, swipe right = edit */
 .swipe{position:relative;overflow:hidden;border-top:1px solid var(--line)}
