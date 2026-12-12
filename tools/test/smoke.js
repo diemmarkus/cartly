@@ -73,8 +73,14 @@ fs.mkdirSync(OUT, { recursive: true });
     ok("suggestion counts remembered", l1.recents.milch.n === 6 && l1.recents.hafermilch?.n === 1 && l1.openCount === 5);
 
     // Tick off, then clear the cart
-    await p.click(".items .item-fg >> text=Brot"); await p.waitForTimeout(400);
-    ok("tap ticks an item off into the cart", /2/.test(await p.textContent(".cart-toggle")));
+    // Ticking: the row shows ticked and stays put (nothing below it jumps), then moves to the cart after a pause.
+    const ys = () => p.$$eval(".items .item-fg", es => es.map(e => e.querySelector(".item-ico").textContent + Math.round(e.getBoundingClientRect().x) + "," + Math.round(e.getBoundingClientRect().y) + "," + Math.round(e.getBoundingClientRect().width)).join("|"));
+    const y0 = await ys(), barY = await p.$eval(".tabbar", e => e.getBoundingClientRect().y);
+    await p.click(".items .item-fg >> text=Brot"); await p.waitForTimeout(250);
+    const y1 = await ys(); if (y1 !== y0) console.log(y0 + "\n" + y1);
+    ok("ticked row stays in place for a moment, shown ticked", y1 === y0 && await p.$(".items .item-fg.done >> text=Brot") !== null);
+    await p.waitForTimeout(900);
+    ok("then it moves into the cart; the bar didn't move", /2/.test(await p.textContent(".cart-toggle")) && !(await p.$(".items .item-fg >> text=Brot")) && (await p.$eval(".tabbar", e => e.getBoundingClientRect().y)) === barY);
     await p.click(".cart .clear"); await p.waitForTimeout(400);
     ok("clear empties the cart", !(await p.$(".cart")));
 
@@ -149,11 +155,11 @@ fs.mkdirSync(OUT, { recursive: true });
 
     // Tabs: Lists ↔ List, + from the Lists tab adds to the last list, reopening lands on the last list
     // The bar must stay put while switching tabs: same box, same element, no sideways overflow during the slide.
-    const before = await p.evaluate(() => { window.__bar = document.querySelector(".tabbar"); const r = window.__bar.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].join(); });
+    const before = await p.evaluate(() => { window.__bar = document.querySelector(".tabbar"); const r = window.__bar.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].join() + "|" + document.documentElement.scrollWidth; });
     await p.evaluate(() => { window.__frames = []; const t0 = performance.now(); const f = () => { const r = document.querySelector(".tabbar").getBoundingClientRect(); window.__frames.push([r.x, r.y, r.width, r.height].join() + "|" + document.documentElement.scrollWidth); if (performance.now() - t0 < 500) requestAnimationFrame(f); }; requestAnimationFrame(f); });
     await p.click(".tab[data-tab=lists]"); await p.waitForTimeout(600);
     const frames = await p.evaluate(() => window.__frames), same = await p.evaluate(() => window.__bar === document.querySelector(".tabbar"));
-    ok("tab bar stays perfectly still when switching tabs", same && frames.every(f => f === before + "|390"));
+    ok("tab bar stays perfectly still when switching tabs", same && frames.every(f => f === before));
     ok("Lists tab shows the overview", (await p.$$(".list-row")).length >= 2 && await p.$(".tab[data-tab=lists][aria-current=page]") !== null);
     await shot("tabs-lists");
     ok("List tab carries the last list's name", /Weekend/.test(await p.textContent(".tab[data-tab=list]")));

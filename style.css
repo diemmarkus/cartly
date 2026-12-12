@@ -254,3 +254,11 @@ html,body{overflow-x:clip}
 .empty.tappable{cursor:pointer;border-radius:10px;-webkit-tap-highlight-color:transparent}
 .empty.tappable:active{background:var(--accent-soft)}
 .items .aisle.flat{padding-top:2px}
+
+/* Scrollbars must never change the page width (ticking, tabs and sheets made content and the bar shift).
+   Phones: no page scrollbar at all, like a native app. Mouse screens: space for it is always reserved. */
+html{scrollbar-gutter:stable}
+@media (pointer:coarse){
+  html,body{scrollbar-width:none}
+  html::-webkit-scrollbar,body::-webkit-scrollbar{display:none;width:0;height:0}
+}

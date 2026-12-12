@@ -3,10 +3,10 @@ import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signI
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, query, where, onSnapshot, getDoc, setDoc as fsSet, updateDoc as fsUpdate, deleteDoc as fsDelete, arrayUnion, deleteField }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=19";
-import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=19";
-import { t as tr, lang, setLang, locale } from "./i18n.js?v=19";
-import { legalDoc } from "./legal.js?v=19";
+import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=21";
+import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=21";
+import { t as tr, lang, setLang, locale } from "./i18n.js?v=21";
+import { legalDoc } from "./legal.js?v=21";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -219,7 +219,7 @@ function openList(id) {
   }, () => setBusy("items", "off")));
   render();
 }
-function closeList() { setBusy("items", "off"); cur.unsubs.forEach(u => u()); cur = { id: null, list: null, items: [], unsubs: [], loaded: false }; ui.cartOpen = false; ui.edit = null; ui.settings = false; ui.adding = false; ui.justAdded = []; }
+function closeList() { settling.clear(); clearTimeout(settleT); setBusy("items", "off"); cur.unsubs.forEach(u => u()); cur = { id: null, list: null, items: [], unsubs: [], loaded: false }; ui.cartOpen = false; ui.edit = null; ui.settings = false; ui.adding = false; ui.justAdded = []; }
 function goHome() { closeList(); history.replaceState(null, "", location.pathname); render(); }
 
 async function createList(name) {
@@ -347,9 +347,19 @@ async function addItem(text, pickedIcon) {
   await setDoc(doc(db, "lists", l.id, "items", id), item);
   await updateDoc(doc(db, "lists", l.id), { ...rememberUpd(item), touchedAt: Date.now() }).catch(() => {});
 }
+// A ticked item stays where it is for a moment (shown ticked), then moves to the cart, so rows
+// don't jump under your finger while you tick several in a row. Same the other way round.
+const settling = new Map(); // id → where it still sits (true = in the cart)
+const SETTLE_MS = 900;
+const sitsInCart = i => settling.has(i.id) ? settling.get(i.id) : !!i.done;
+let settleT = 0;
 async function toggleDone(i) {
-  const done = !i.done;
+  const now = cur.items.find(x => x.id === i.id) || i, done = !now.done;
   if (navigator.vibrate && done) navigator.vibrate(12);
+  if (settling.has(i.id) && settling.get(i.id) === done) settling.delete(i.id); // tapped back before it moved
+  else if (!settling.has(i.id)) settling.set(i.id, !!now.done);
+  // One timer for all: rows move together once you've paused ticking.
+  clearTimeout(settleT); settleT = setTimeout(() => { settling.clear(); render(); }, SETTLE_MS);
   cur.items = cur.items.map(x => x.id === i.id ? { ...x, done, doneAt: Date.now(), doneBy: me.uid } : x); render();
   await updateDoc(doc(db, "lists", cur.id, "items", i.id), { done, doneAt: Date.now(), doneBy: me.uid });
 }
@@ -657,7 +667,8 @@ function listView() {
   if (cur.missing && !l) return [brand(null, ""), h("div", { class: "panel" }, h("p", { text: tr("list.missing") }), h("button", { onclick: goHome }, tr("tab.lists")))];
   if (!l) return [brand(null, ""), h("div", { class: "panel" }, h("p", { class: "muted", text: tr("loading") }))];
   const admin = l.createdBy === me.uid;
-  const open = openItems(), done = doneItems();
+  // Where rows sit on screen (ticked rows linger in place for a moment, see toggleDone).
+  const open = cur.items.filter(i => !sitsInCart(i)), done = cur.items.filter(sitsInCart).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
   // Group open items by aisle, in shopping order; inside an aisle, oldest first (the order they were added).
   const groups = CATS.map(c => [c, open.filter(i => (CATS.includes(i.cat) ? i.cat : "other") === c).sort((a, b) => (a.at || 0) - (b.at || 0))]).filter(([, g]) => g.length);
   const share = async () => {
@@ -683,7 +694,8 @@ function listView() {
             onclick: done.length ? null : openAdd, onkeydown: done.length ? null : (e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openAdd(); } }) }, (() => { const d = h("div", { class: "empty-ico", "aria-hidden": "true" }); d.innerHTML = done.length ? ART_DONE : ART_EMPTY; return d; })(),
             h("p", { class: "muted", text: done.length ? tr("list.allDone") : tr("list.empty") }))
         // Aisle headings only pay off on longer lists: up to GROUP_MIN items it's one flat list, in the order added.
-        : open.length <= GROUP_MIN ? h("div", { class: "aisle flat" }, open.slice().sort((a, b) => (a.at || 0) - (b.at || 0)).map(i => itemRow(i, l)))
+        // Counted over the whole list (cart included), so ticking items never flips the layout.
+        : cur.items.length <= GROUP_MIN ? h("div", { class: "aisle flat" }, open.slice().sort((a, b) => (a.at || 0) - (b.at || 0)).map(i => itemRow(i, l)))
         : groups.map(([c, g]) => h("div", { class: "aisle" },
             h("h3", {}, tr("cat." + c), h("span", { class: "count", text: " " + g.length })),
             g.map(i => itemRow(i, l))))),
