@@ -184,6 +184,13 @@ fs.mkdirSync(OUT, { recursive: true });
     ok("tapping the empty list opens the add sheet", await p.$(".sheet.add") !== null);
     await p.fill("#qadd", "Pizza"); await p.keyboard.press("Enter"); await p.waitForTimeout(400); await p.click(".sheet-head .x"); await p.waitForTimeout(200);
     ok("your emoji follows you to another list", /🎉/.test(await p.textContent(".items")));
+    ok("a short list has no headings…", !(await p.$(".aisle h3")));
+    { const r = await p.$(".items .item-fg >> text=Pizza"); const bb = await r.boundingBox();
+      await p.mouse.move(bb.x + 20, bb.y + bb.height / 2); await p.mouse.down();
+      for (let i = 1; i <= 10; i++) await p.mouse.move(bb.x + 20 + i * 20, bb.y + bb.height / 2);
+      await p.mouse.up(); await p.waitForTimeout(400);
+      await p.fill("#ecat", "Party"); await p.click(".sheet.edit button[type=submit]"); await p.waitForTimeout(400); }
+    ok("…until a category is chosen by hand: then headings always show", /Party/.test(await p.textContent(".aisle h3").catch(() => "")));
 
     // Tabs: Lists ↔ List, + from the Lists tab adds to the last list, reopening lands on the last list
     // The bar must stay put while switching tabs: same box, same element, no sideways overflow during the slide.

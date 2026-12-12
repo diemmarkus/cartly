@@ -3,10 +3,10 @@ import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signI
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, query, where, onSnapshot, getDoc, setDoc as fsSet, updateDoc as fsUpdate, deleteDoc as fsDelete, arrayUnion, deleteField }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=25";
-import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=25";
-import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=25";
-import { legalDoc } from "./legal.js?v=25";
+import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=26";
+import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=26";
+import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=26";
+import { legalDoc } from "./legal.js?v=26";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -393,7 +393,7 @@ async function addItem(text, pickedIcon, pickedCat) {
   const r = recentFor(name), g = guess(name);
   const item = { name: name.charAt(0).toLocaleUpperCase(locale()) + name.slice(1), qty, cat: pickedCat || catFor(name, r), icon: pickedIcon || iconFor(name, r), done: false, at: Date.now(), by: me.uid };
   if (pickedIcon) rememberMyIcon(name, pickedIcon);
-  if (pickedCat) rememberMyCat(name, pickedCat);
+  if (pickedCat) { rememberMyCat(name, pickedCat); item.catSet = true; }
   const link = typedLink || safeLink(r?.link); if (link) item.link = link; // a remembered link comes back with the item
   if (r?.name && itemKey(r.name) === k) item.name = r.name; // keep the spelling the list already uses
   const id = rid(16), l = cur.list;
@@ -433,7 +433,7 @@ async function clearCart() {
 async function saveEdit(i, f) {
   const name = f.ename.value.trim(); if (!name) return;
   const item = { name, qty: f.eqty.value.trim(), cat: catFromInput(f.ecat.value) || i.cat || "other", icon: f.dataset.icon || i.icon, link: safeLink(f.elink.value) };
-  if (item.cat !== i.cat) rememberMyCat(name, item.cat);
+  if (item.cat !== i.cat) { rememberMyCat(name, item.cat); item.catSet = true; }
   if (item.icon !== i.icon) rememberMyIcon(name, item.icon);
   ui.edit = null; ui.editIcon = null; render();
   await updateDoc(doc(db, "lists", cur.id, "items", i.id), item);
@@ -767,7 +767,8 @@ function listView() {
             h("p", { class: "muted", text: done.length ? tr("list.allDone") : tr("list.empty") }))
         // Aisle headings only pay off on longer lists: up to GROUP_MIN items it's one flat list, in the order added.
         // Counted over the whole list (cart included), so ticking items never flips the layout.
-        : cur.items.length <= GROUP_MIN ? h("div", { class: "aisle flat" }, open.slice().sort((a, b) => (a.at || 0) - (b.at || 0)).map(i => itemRow(i, l)))
+        // …unless someone chose a category by hand: then the list always shows its categories.
+        : cur.items.length <= GROUP_MIN && !cur.items.some(i => i.catSet) ? h("div", { class: "aisle flat" }, open.slice().sort((a, b) => (a.at || 0) - (b.at || 0)).map(i => itemRow(i, l)))
         : groups.map(([c, g]) => h("div", { class: "aisle" },
             h("h3", {}, catLabel(c), h("span", { class: "count", text: " " + g.length })),
             g.map(i => itemRow(i, l))))),

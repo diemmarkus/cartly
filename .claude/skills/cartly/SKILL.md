@@ -36,7 +36,7 @@ Shared grocery lists, built as a sibling of MoneTrip (diemmarkus/monetrip) with 
 - Avatars: members.{uid} = {name, photo}; own entry synced once per session (`syncMyMember`); `peopleStack()` on Lists rows and the invite card (below the list).
 - Up to 5 open items: flat list; more: grouped by aisle, headings text only. Swipe rows run edge to edge in the card. Tab bar lives in `#navhost` outside `#app` (updated in place; body `overflow-x:clip`) so it never jumps.
 - List photo: `photo` on the list doc (256 px square JPEG data URL, <90 KB, `shrinkPhoto`), set by tapping the header picture or title, removable in ⋯. Tab slide (`#app.tab-in`) is removed after 300 ms so redraws never replay it.
-- Categories: `item.cat` is a built-in key or a typed name (`catFromInput` maps typed built-in names in EN/DE via `catKeyFor`). Add sheet: tap the category chip; edit sheet: input + datalist. Remembered in recents and `ct-cats`. Custom categories group A–Z before "Other".
+- Categories: `item.cat` is a built-in key or a typed name (`catFromInput` maps typed built-in names in EN/DE via `catKeyFor`). Add sheet: tap the category chip; edit sheet: input + datalist. Remembered in recents and `ct-cats`. Custom categories group A–Z before "Other". Headings show only above 5 items, unless an item has `catSet` (category chosen by hand), then always.
 - Items grouped by aisle; tap ticks (moves to "In the cart"), Clear deletes ticked items with Undo. Swipe left delete (Undo), right edit.
 - `openCount` on the list doc is kept in sync while a list is open, for the home screen pill.
 
