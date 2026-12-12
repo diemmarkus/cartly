@@ -33,6 +33,12 @@ fs.mkdirSync(OUT, { recursive: true });
   await p.goto("http://ct.local/index.html"); await p.waitForTimeout(800);
   await shot("home");
   ok("home lists both lists", (await p.$$(".list-row")).length === 2);
+  // Avatars: Family has Markus + Anna; a list with six people shows three faces and "+3"
+  await p.evaluate(() => { const l = window.__store.get("lists/l2"); window.__store.set("lists/l2", { ...l, memberUids: ["u1","a","b","c","d","e"], members: { u1: { name: "Markus" }, a: { name: "Anna Berg" }, b: { name: "Ben" }, c: { name: "Cleo" }, d: { name: "Dora" }, e: { name: "Emil" } } }); window.__fire(); });
+  await p.waitForTimeout(500);
+  const stacks = await p.$$eval(".list-row .pstack", els => els.map(e => e.textContent));
+  { const c = stacks.some(t => /^[A-Z]{2}$/.test(t)) && stacks.some(t => /\+3$/.test(t)); if (!c) console.log("stacks:", JSON.stringify(stacks)); ok("each list shows its people as avatars (+N when many)", c); }
+  await shot("home-people");
   // Install as an app: a fake install prompt shows the card and the menu item; Install calls prompt().
   await p.evaluate(() => { const e = new Event("beforeinstallprompt"); e.prompt = () => { window.__prompted = true; }; e.userChoice = Promise.resolve({ outcome: "accepted" }); dispatchEvent(e); });
   await p.waitForTimeout(100);
@@ -44,7 +50,7 @@ fs.mkdirSync(OUT, { recursive: true });
 
   await p.click(".list-row >> text=Family"); await p.waitForTimeout(500);
   await shot("list");
-  ok("list groups items by aisle", (await p.$$(".aisle")).length === 2 && (await p.$$(".items .swipe")).length === 2);
+  ok("short list is flat, without aisle headings", (await p.$$(".aisle.flat")).length === 1 && !(await p.$(".aisle h3")) && (await p.$$(".items .swipe")).length === 2);
   ok("ticked item sits in the cart", /1/.test(await p.textContent(".cart-toggle")));
 
   if (!process.env.GUEST) {
@@ -92,6 +98,7 @@ fs.mkdirSync(OUT, { recursive: true });
     const kf = items.find(v => v.name === "Kaffeefilter"), lo = items.find(v => v.link?.includes("billa.at"));
     ok("item with name and link keeps both", kf && kf.link === "https://shop.example/filter-4");
     ok("link alone gets the page title as its name", lo && lo.name === "Clever Vollmilch 3,5% 1l" && lo.cat === "dairy");
+    ok("more than 5 items → grouped by aisle, headings without emojis", (await p.$$(".aisle h3")).length >= 3 && !/\p{Extended_Pictographic}/u.test(await p.$$eval(".aisle h3", e => e.map(x => x.textContent).join(""))));
     await shot("links");
     const popup = p.context().waitForEvent("page", { timeout: 2000 }).catch(() => null);
     await p.click(".item-fg:has-text('Kaffeefilter') .item-link"); const pg = await popup; await p.waitForTimeout(300);
@@ -134,11 +141,18 @@ fs.mkdirSync(OUT, { recursive: true });
     await p.click(".tab[data-tab=lists]"); await p.waitForTimeout(200);
     await p.fill("#newname", "Weekend"); await p.click("form.row button[type=submit]"); await p.waitForTimeout(900);
     ok("new list opens", (await p.textContent(".list-title")) === "Weekend");
-    await p.click(".tab--add"); await p.waitForTimeout(300); await p.fill("#qadd", "Pizza"); await p.keyboard.press("Enter"); await p.waitForTimeout(400); await p.click(".sheet-head .x"); await p.waitForTimeout(200);
+    await p.click(".empty.tappable"); await p.waitForTimeout(300);
+    ok("tapping the empty list opens the add sheet", await p.$(".sheet.add") !== null);
+    await p.fill("#qadd", "Pizza"); await p.keyboard.press("Enter"); await p.waitForTimeout(400); await p.click(".sheet-head .x"); await p.waitForTimeout(200);
     ok("your emoji follows you to another list", /🎉/.test(await p.textContent(".items")));
 
     // Tabs: Lists ↔ List, + from the Lists tab adds to the last list, reopening lands on the last list
-    await p.click(".tab[data-tab=lists]"); await p.waitForTimeout(300);
+    // The bar must stay put while switching tabs: same box, same element, no sideways overflow during the slide.
+    const before = await p.evaluate(() => { window.__bar = document.querySelector(".tabbar"); const r = window.__bar.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].join(); });
+    await p.evaluate(() => { window.__frames = []; const t0 = performance.now(); const f = () => { const r = document.querySelector(".tabbar").getBoundingClientRect(); window.__frames.push([r.x, r.y, r.width, r.height].join() + "|" + document.documentElement.scrollWidth); if (performance.now() - t0 < 500) requestAnimationFrame(f); }; requestAnimationFrame(f); });
+    await p.click(".tab[data-tab=lists]"); await p.waitForTimeout(600);
+    const frames = await p.evaluate(() => window.__frames), same = await p.evaluate(() => window.__bar === document.querySelector(".tabbar"));
+    ok("tab bar stays perfectly still when switching tabs", same && frames.every(f => f === before + "|390"));
     ok("Lists tab shows the overview", (await p.$$(".list-row")).length >= 2 && await p.$(".tab[data-tab=lists][aria-current=page]") !== null);
     await shot("tabs-lists");
     ok("List tab carries the last list's name", /Weekend/.test(await p.textContent(".tab[data-tab=list]")));

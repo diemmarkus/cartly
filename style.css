@@ -217,8 +217,8 @@ body.has-tabbar .toast{bottom:calc(var(--tabbar-h) + 22px + env(safe-area-inset-
 html.sheet-open .tabbar{visibility:hidden}
 /* Switching tabs slides the new page in from the side it lives on */
 @media (prefers-reduced-motion:no-preference){
-  #app.tab-in[data-enter="left"]>*:not(.tabbar){animation:tab-from-left .24s cubic-bezier(.2,.8,.2,1)}
-  #app.tab-in[data-enter="right"]>*:not(.tabbar){animation:tab-from-right .24s cubic-bezier(.2,.8,.2,1)}
+  #app.tab-in[data-enter="left"]>*{animation:tab-from-left .24s cubic-bezier(.2,.8,.2,1)}
+  #app.tab-in[data-enter="right"]>*{animation:tab-from-right .24s cubic-bezier(.2,.8,.2,1)}
 }
 @keyframes tab-from-left{from{transform:translateX(-28px);opacity:.3}}
 @keyframes tab-from-right{from{transform:translateX(28px);opacity:.3}}
@@ -232,3 +232,25 @@ html.sheet-open .tabbar{visibility:hidden}
 .icon-own{font-size:15px}
 .ico-btn{width:40px;height:40px;min-height:0;padding:0;border-radius:10px;border:1px dashed var(--line);background:var(--bg);font-size:22px;display:grid;place-items:center}
 .ico-btn.on{border:1.5px solid var(--accent-text);background:var(--accent-soft)}
+
+/* People avatars (stacked) */
+.pstack{display:inline-flex;align-items:center;flex:none}
+.pav{width:26px;height:26px;border-radius:50%;object-fit:cover;display:inline-grid;place-items:center;color:#fff;font:600 11px/1 var(--body);box-shadow:0 0 0 2px var(--surface);flex:none}
+.pstack .pav+.pav{margin-left:-7px}
+.pav.more{background:var(--accent-soft);color:var(--accent-text);font-family:var(--mono);font-size:10px}
+.list-people{display:inline-flex;align-items:center;gap:8px;margin-top:4px}
+.invite-people{display:flex;align-items:center;gap:10px;min-width:0}
+.people-names{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+/* A page sliding in must never widen the page sideways (that made the fixed bar jump on Android) */
+html,body{overflow-x:clip}
+#app{overflow-x:clip}
+
+/* Item rows reach the card's edges, so the red/violet swipe backgrounds run border to border */
+.items .swipe,.cart .swipe{margin:0 -16px;border-top:none}
+.items .item-fg,.cart .item-fg{padding-left:18px;padding-right:18px}
+.items .swipe+.swipe::after,.cart .swipe+.swipe::after{content:"";position:absolute;top:0;left:16px;right:16px;border-top:1px solid var(--line);z-index:2;pointer-events:none}
+.cart .cart-head+.swipe::after{display:none}
+.items .aisle h3{padding-left:2px}
+.empty.tappable{cursor:pointer;border-radius:10px;-webkit-tap-highlight-color:transparent}
+.empty.tappable:active{background:var(--accent-soft)}
+.items .aisle.flat{padding-top:2px}

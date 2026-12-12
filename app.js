@@ -3,14 +3,15 @@ import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signI
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, query, where, onSnapshot, getDoc, setDoc as fsSet, updateDoc as fsUpdate, deleteDoc as fsDelete, arrayUnion, deleteField }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=14";
-import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=14";
-import { t as tr, lang, setLang, locale } from "./i18n.js?v=14";
-import { legalDoc } from "./legal.js?v=14";
+import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=18";
+import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=18";
+import { t as tr, lang, setLang, locale } from "./i18n.js?v=18";
+import { legalDoc } from "./legal.js?v=18";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
-const RECENTS_MAX = 80;   // remembered items per list (for suggestions)
+const RECENTS_MAX = 80;
+const GROUP_MIN = 5;      // more open items than this → grouped by aisle   // remembered items per list (for suggestions)
 
 /* ---------- busy bar ----------
    A thin bar along the top edge while the app waits on the network (sign-in, data still from
@@ -117,6 +118,7 @@ function watchLists() {
   unsubLists = onSnapshot(query(collection(db, "lists"), where("memberUids", "array-contains", me.uid)), { includeMetadataChanges: true }, s => {
     if (s.empty && s.metadata?.fromCache && lists.length) return;
     lists = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.touchedAt || b.createdAt || 0) - (a.touchedAt || a.createdAt || 0));
+    if (!s.metadata?.fromCache) lists.forEach(syncMyMember);
     if (lists.length || !s.metadata?.fromCache) listsLoaded = true;
     setBusy("lists", s.metadata?.fromCache ? "on" : "off");
     if (!cur.id) render();
@@ -171,6 +173,36 @@ document.addEventListener("touchend", e => {
   else if (dx > 0 && !cur.id) goTab("list", "left");
 }, { passive: true });
 
+/* ---------- people on a list ----------
+   Each list keeps its members' first name and Google photo (members.{uid}), so everyone sees
+   everyone's avatar. Your own entry is brought up to date once per session when your lists load. */
+const myPhoto = () => me && !me.isAnonymous ? (me.photoURL || (me.providerData || []).find(p => p?.photoURL)?.photoURL || "") : "";
+const myMember = () => ({ name: firstName(), ...(myPhoto() ? { photo: myPhoto() } : {}) });
+const synced = new Set();
+function syncMyMember(l) {
+  if (!me || synced.has(l.id)) return; synced.add(l.id);
+  const mine = l.members?.[me.uid] || {}, want = myMember();
+  if (mine.name === want.name && (mine.photo || "") === (want.photo || "")) return;
+  updateDoc(doc(db, "lists", l.id), { [`members.${me.uid}`]: want }).catch(() => {});
+}
+const AV_COLORS = ["#7c3aed", "#0f9d8a", "#d9480f", "#c2255c", "#1971c2", "#5c940d", "#e67700"];
+function personAvatar(l, uid) {
+  const m = l.members?.[uid] || {}, name = m.name || "?";
+  const color = AV_COLORS[[...uid].reduce((a, c) => a + c.charCodeAt(0), 0) % AV_COLORS.length];
+  const fallback = () => h("span", { class: "pav", style: `background:${color}`, title: name, text: initials(name) });
+  if (!m.photo) return fallback();
+  const img = h("img", { class: "pav", src: m.photo, alt: "", title: name, referrerpolicy: "no-referrer", loading: "lazy" });
+  img.addEventListener("error", () => img.replaceWith(fallback()), { once: true });
+  return img;
+}
+// Overlapping avatars, you first; beyond `max` a "+N" chip.
+function peopleStack(l, max = 4) {
+  const uids = [...(l.memberUids || [])].sort((a, b) => (b === me?.uid) - (a === me?.uid));
+  const shown = uids.length > max ? uids.slice(0, max - 1) : uids;
+  return h("span", { class: "pstack", "aria-label": uids.map(u => memberName(l, u)).join(", ") },
+    shown.map(u => personAvatar(l, u)), uids.length > shown.length ? h("span", { class: "pav more", text: "+" + (uids.length - shown.length) }) : null);
+}
+
 function openList(id) {
   closeList(); setLastList(id);
   cur.id = id; cur.list = lists.find(l => l.id === id) || null;
@@ -195,7 +227,7 @@ async function createList(name) {
   for (let i = 0; i < 5 && (await getDoc(doc(db, "codes", code))).exists(); i++) code = refCode();
   const id = rid(20), now = Date.now();
   await setDoc(doc(db, "lists", id), { name, code, createdBy: me.uid, createdAt: now, touchedAt: now,
-    members: { [me.uid]: { name: firstName() } }, memberUids: [me.uid], recents: {} });
+    members: { [me.uid]: myMember() }, memberUids: [me.uid], recents: {} });
   await setDoc(doc(db, "codes", code), { listId: id });
   openList(id);
 }
@@ -205,7 +237,7 @@ async function joinByCode(code) {
   if (!c.exists()) throw known(tr("err.noCode"));
   const listId = c.data().listId;
   if (!lists.some(l => l.id === listId)) {
-    try { await updateDoc(doc(db, "lists", listId), { memberUids: arrayUnion(me.uid), [`members.${me.uid}`]: { name: firstName() } }); }
+    try { await updateDoc(doc(db, "lists", listId), { memberUids: arrayUnion(me.uid), [`members.${me.uid}`]: myMember() }); }
     catch { throw known(tr("err.noCodeDeleted")); }
   }
   openList(listId);
@@ -458,7 +490,11 @@ function render() {
   const ae = document.activeElement?.id, saved = {};
   for (const el of app.querySelectorAll("input[id],select[id]")) saved[el.id] = el.value;
   const tabs = me && !ui.legal && !ui.share;
-  app.replaceChildren(...[...(ui.legal ? legalView(ui.legal) : !me ? signInView() : cur.id ? listView() : ui.share ? shareView() : homeView()), legalFooter(), tabs ? tabbar() : null].filter(Boolean));
+  app.replaceChildren(...[...(ui.legal ? legalView(ui.legal) : !me ? signInView() : cur.id ? listView() : ui.share ? shareView() : homeView()), legalFooter()].filter(Boolean));
+  // The tab bar lives outside #app and is updated in place, so it never gets rebuilt or caught in page animations.
+  const navHost = $("#navhost") || document.body.appendChild(h("div", { id: "navhost" }));
+  if (tabs) { const fresh = tabbar(), old = navHost.firstElementChild; if (old) { old.replaceChildren(...fresh.childNodes); } else navHost.append(fresh); }
+  else navHost.replaceChildren();
   document.body.classList.toggle("has-tabbar", !!tabs);
   if (tabAnim && !matchMedia("(prefers-reduced-motion: reduce)").matches) { app.dataset.enter = tabAnim; app.getAnimations?.().forEach(a => a.cancel()); void app.offsetWidth; app.classList.remove("tab-in"); void app.offsetWidth; app.classList.add("tab-in"); }
   tabAnim = null;
@@ -524,7 +560,7 @@ function homeView() {
     return h("button", { class: "list-row", onclick: () => openList(l.id) },
       h("span", { class: "list-ico", "aria-hidden": "true", text: "🛒" }),
       h("span", { class: "grow" }, h("b", { text: l.name }), h("br"),
-        h("span", { class: "muted small", text: tr("home.people", { n: (l.memberUids || []).length }) })),
+        h("span", { class: "list-people" }, peopleStack(l), h("span", { class: "muted small", text: tr("home.people", { n: (l.memberUids || []).length }) }))),
       open > 0 ? h("span", { class: "pill", text: String(open) }) : null,
       h("span", { class: "chev", "aria-hidden": "true", text: "›" }));
   });
@@ -611,7 +647,7 @@ function editSheet(i) {
       h("label", { style: "flex:0 1 110px" }, tr("edit.qty"), h("input", { id: "eqty", name: "eqty", value: i.qty || "", maxlength: 16, placeholder: "2" }))),
     h("label", {}, tr("edit.link"), h("input", { id: "elink", name: "elink", type: "url", inputmode: "url", value: i.link || "", placeholder: "https://…", maxlength: 500, autocomplete: "off" })),
     h("label", {}, tr("edit.aisle"), h("select", { id: "ecat", name: "ecat" },
-      CATS.map(c => h("option", { value: c, selected: c === i.cat }, CAT_ICON[c] + " " + tr("cat." + c))))),
+      CATS.map(c => h("option", { value: c, selected: c === i.cat }, tr("cat." + c))))),
     h("div", {}, h("span", { class: "lbl", text: tr("edit.icon") }), pick));
   return h("div", { class: "sheet-wrap", onclick: e => { if (e.target === e.currentTarget) { ui.edit = null; ui.editIcon = null; render(); } } }, f);
 }
@@ -641,19 +677,15 @@ function listView() {
       : h("button", { class: "danger", onclick: () => { if (confirm(tr("leave.confirm", { name: l.name }))) leaveList(l); } }, tr("leave.button"))) : null;
 
   return [brand(null, l.name),
-    h("section", { class: "panel invite" },
-      h("div", { class: "grow" },
-        h("span", { class: "muted small", text: tr("list.people", { n: people.length }) + ": " }), h("span", { class: "small", text: people.join(", ") })),
-      h("button", { class: "ghost code num", title: tr("invite.copyCode"), onclick: copyCode }, l.code),
-      svgBtn({ class: "ghost icon-btn", "aria-label": tr("invite.share"), title: tr("invite.share"), onclick: share }, navigator.share ? ICON_SHARE : ICON_COPY),
-      h("button", { class: "ghost icon-btn", "aria-label": tr("list.settings"), title: tr("list.settings"), "aria-expanded": String(!!ui.settings), onclick: () => { ui.settings = !ui.settings; render(); } }, "⋯")),
-    settings,
     h("section", { class: "panel items", id: "items" },
       !cur.loaded && !cur.items.length ? h("p", { class: "muted", text: tr("loading") })
-        : !open.length ? h("div", { class: "empty" }, (() => { const d = h("div", { class: "empty-ico", "aria-hidden": "true" }); d.innerHTML = done.length ? ART_DONE : ART_EMPTY; return d; })(),
+        : !open.length ? h("div", { class: "empty" + (done.length ? "" : " tappable"), role: done.length ? null : "button", tabindex: done.length ? null : "0",
+            onclick: done.length ? null : openAdd, onkeydown: done.length ? null : (e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openAdd(); } }) }, (() => { const d = h("div", { class: "empty-ico", "aria-hidden": "true" }); d.innerHTML = done.length ? ART_DONE : ART_EMPTY; return d; })(),
             h("p", { class: "muted", text: done.length ? tr("list.allDone") : tr("list.empty") }))
+        // Aisle headings only pay off on longer lists: up to GROUP_MIN items it's one flat list, in the order added.
+        : open.length <= GROUP_MIN ? h("div", { class: "aisle flat" }, open.slice().sort((a, b) => (a.at || 0) - (b.at || 0)).map(i => itemRow(i, l)))
         : groups.map(([c, g]) => h("div", { class: "aisle" },
-            h("h3", {}, h("span", { "aria-hidden": "true", text: CAT_ICON[c] + " " }), tr("cat." + c), h("span", { class: "count", text: " " + g.length })),
+            h("h3", {}, tr("cat." + c), h("span", { class: "count", text: " " + g.length })),
             g.map(i => itemRow(i, l))))),
     done.length ? h("section", { class: "panel cart" },
       h("div", { class: "cart-head" },
@@ -661,6 +693,13 @@ function listView() {
           h("span", { class: "caret" + (ui.cartOpen ? " open" : ""), "aria-hidden": "true", text: "›" }), " ", tr("cart.title", { n: done.length })),
         h("button", { class: "ghost clear", onclick: clearCart }, tr("cart.clear"))),
       ui.cartOpen ? done.map(i => itemRow(i, l)) : null) : null,
+    h("section", { class: "panel invite" },
+      h("div", { class: "grow invite-people" }, peopleStack(l, 5),
+        h("span", { class: "small people-names" }, people.join(", "))),
+      h("button", { class: "ghost code num", title: tr("invite.copyCode"), onclick: copyCode }, l.code),
+      svgBtn({ class: "ghost icon-btn", "aria-label": tr("invite.share"), title: tr("invite.share"), onclick: share }, navigator.share ? ICON_SHARE : ICON_COPY),
+      h("button", { class: "ghost icon-btn", "aria-label": tr("list.settings"), title: tr("list.settings"), "aria-expanded": String(!!ui.settings), onclick: () => { ui.settings = !ui.settings; render(); } }, "⋯")),
+    settings,
     ui.adding ? addSheet(l) : null,
     editing ? editSheet(editing) : null];
 }
