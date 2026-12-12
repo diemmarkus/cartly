@@ -131,7 +131,7 @@ button.ghost.lang{font-family:var(--mono);font-size:12px;letter-spacing:.06em;pa
 .sheet-head{position:sticky;top:-14px;margin:-14px -16px 0;padding:16px 16px 4px;background:var(--surface);z-index:2;display:flex;align-items:center;gap:8px}
 .sheet-head::before{content:"";position:absolute;top:6px;left:50%;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:var(--line)}
 .sheet-head h2{font-size:18px}
-.sheet-head .x{font-size:18px;width:40px;height:40px;color:var(--ink)}
+.sheet-head .x{width:40px;height:40px;min-height:0;padding:0;display:grid;place-items:center;flex:none;color:var(--ink)}
 html.sheet-open,html.sheet-open body{overflow:hidden}
 @media (min-width:760px){.sheet-wrap{align-items:center}.sheet{border-radius:16px;border-bottom:1px solid var(--line);max-height:90vh}.sheet-head::before{display:none}}
 @media (prefers-reduced-motion:no-preference){
@@ -142,7 +142,7 @@ html.sheet-open,html.sheet-open body{overflow:hidden}
 @keyframes fade-in{from{opacity:0}}
 @keyframes sheet-up{from{transform:translateY(40%);opacity:.4}}
 .qadd{font-size:17px;min-height:50px}
-.preview{display:flex;align-items:center;gap:10px;min-height:32px;padding:0 2px}
+.preview{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 2px}
 .just{line-height:1.4}
 .sugs{display:flex;flex-wrap:wrap;gap:6px}
 .sugs .lbl{width:100%;margin-top:4px}
@@ -182,7 +182,7 @@ html.sheet-open,html.sheet-open body{overflow:hidden}
 .install-card{flex-direction:row;align-items:center;gap:12px;padding:12px 14px}
 .install-card img{border-radius:10px;flex:none}
 .install-card .grow{flex:1;min-width:0;line-height:1.35}
-.install-card .x{padding:6px 10px;min-height:0;color:var(--muted)}
+.install-card .x{padding:6px 10px;min-height:0;display:grid;place-items:center;color:var(--muted)}
 
 /* Link on an item: a small tappable icon that opens the page (not a tick) */
 .item-link{flex:none;width:36px;height:36px;margin:-6px -4px -6px 0;display:grid;place-items:center;border-radius:8px;color:var(--accent-text)}
@@ -293,3 +293,12 @@ html{scrollbar-gutter:stable}
 .qty-step{width:34px;height:34px;min-height:0;padding:0;border-radius:50%;display:grid;place-items:center;color:var(--accent-text)}
 .qty-step:active{background:var(--accent-soft)}
 .qty-box .qty{min-width:2.2em;text-align:center}
+/* move to category (long press) */
+.cat-list{display:flex;flex-wrap:wrap;gap:8px}
+.cat-list .chip{background:var(--bg);border:1px solid var(--line)}
+.cat-list .chip.here{background:var(--accent-soft);border-color:transparent}
+.cat-list .chip.on{background:var(--accent);color:#fff;border-color:transparent}
+.sheet.move h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* several items typed with commas: one compact preview line */
+.many{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:14px}
+.many-item{white-space:nowrap}

@@ -3,10 +3,10 @@ import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signI
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, query, where, onSnapshot, getDoc, setDoc as fsSet, updateDoc as fsUpdate, deleteDoc as fsDelete, arrayUnion, deleteField }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=32";
-import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=32";
-import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=32";
-import { legalDoc } from "./legal.js?v=32";
+import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=35";
+import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=35";
+import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=35";
+import { legalDoc } from "./legal.js?v=35";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -326,6 +326,13 @@ function rememberUpd(item, bump = true) {
   return upd;
 }
 // Parse what was typed in the add sheet: "{qty} {name} {link}" in any order; a link alone names itself.
+// "milk, bread, 2 eggs" → three entries. Commas, semicolons and new lines split; a comma between
+// digits ("1,5 kg") doesn't, nor anything inside a link.
+function splitEntries(text) {
+  const links = [];
+  const t = String(text || "").replace(/https?:\/\/\S*[^\s,;]/gi, m => { links.push(m); return `\u0000${links.length - 1}\u0000`; });
+  return t.split(/\n|;|(?<!\d),|,(?!\d)/).map(x => x.replace(/\u0000(\d+)\u0000/g, (_, n) => links[n]).trim()).filter(Boolean);
+}
 function parseEntry(text) {
   const { text: rest, link } = splitLink(text);
   const { name, qty } = parseQuick(rest || (link ? nameFromLink(link) : ""));
@@ -721,7 +728,7 @@ function itemRow(i, l) {
     h("div", { class: "swipe-bg left", "aria-hidden": "true", text: tr("delete") }),
     h("div", { class: "swipe-bg right", "aria-hidden": "true", text: tr("edit") }), fg);
   const edit = () => { ui.edit = i.id; render(); };
-  attachSwipe(row, fg, { left: () => deleteItem(i), right: edit, hold: edit });
+  attachSwipe(row, fg, { left: () => deleteItem(i), right: edit, hold: () => { ui.move = i.id; render(); } });
   return row;
 }
 
@@ -737,23 +744,29 @@ function addSheet(l) {
     const have = new Set(openItems().map(i => recKey(i.name)));
     const recents = Object.entries(l.recents || {}).filter(([k]) => !have.has(k) && (!q || k.includes(q) && k !== q))
       .sort((a, b) => (b[1].n - a[1].n) || (b[1].last - a[1].last)).slice(0, q ? 8 : 16);
-    sugBox.replaceChildren(...(recents.length ? [h("span", { class: "lbl", text: q ? tr("add.matches") : tr("add.often") })] : []),
+    sugBox.replaceChildren(
       ...recents.map(([, r]) => h("button", { type: "button", class: "chip", onpointerdown: e => e.preventDefault(),
         onclick: () => { const m = parseEntry(input.value); input.value = ""; addItem([m.qty, r.name, m.link].filter(Boolean).join(" ")); input.focus(); } },
         h("span", { "aria-hidden": "true", text: r.icon || "🛒" }), " ", r.name)));
     // Live preview of what Enter will add: emoji, name, amount.
     const pv = $("#addpreview");
-    if (pv) { const m = parseEntry(input.value); const r = recentFor(m.name), g = guess(m.name);
+    const many = splitEntries(input.value);
+    if (pv && many.length > 1) { // several items: a compact line of what will be added
+      pv.replaceChildren(h("span", { class: "grow many" }, ...many.map(t => parseEntry(t)).filter(m => m.name).map(m => h("span", { class: "many-item" },
+        h("span", { "aria-hidden": "true", text: iconFor(m.name, recentFor(m.name)) + " " }), m.qty ? m.qty + " " : "", m.name))));
+    } else if (pv) { const m = parseEntry(input.value); const r = recentFor(m.name), g = guess(m.name);
       const ico = ui.addIcon || iconFor(m.name, r);
       pv.replaceChildren(...(m.name ? [h("button", { type: "button", class: "item-ico ico-btn" + (ui.addPicker ? " on" : ""), "aria-label": tr("icon.change"), title: tr("icon.change"), "aria-expanded": String(!!ui.addPicker),
           onpointerdown: e => e.preventDefault(), onclick: () => { ui.addPicker = !ui.addPicker; render(); } }, ico), h("span", { class: "grow", text: m.name }), m.qty ? h("span", { class: "qty num", text: m.qty }) : null,
         m.link ? h("span", { class: "muted small link-host" }, iconEl("link", "inline", 13), linkHost(m.link)) : null,
         h("button", { type: "button", class: "cat-chip" + (ui.addCatOpen ? " on" : ""), title: tr("cat.change"), "aria-label": tr("cat.change"), onpointerdown: e => e.preventDefault(),
-          onclick: () => { ui.addCatOpen = !ui.addCatOpen; render(); if (ui.addCatOpen) setTimeout(() => $("#acat")?.focus(), 0); } }, catLabel(ui.addCat || catFor(m.name, r)))] : [h("span", { class: "muted small", text: tr("add.hint") })]).filter(Boolean)); }
+          onclick: () => { ui.addCatOpen = !ui.addCatOpen; render(); if (ui.addCatOpen) setTimeout(() => $("#acat")?.focus(), 0); } }, catLabel(ui.addCat || catFor(m.name, r)))] : []).filter(Boolean)); }
   };
   input.addEventListener("input", input._sync);
   const close = () => { ui.adding = false; ui.justAdded = []; ui.addIcon = null; ui.addPicker = false; ui.addCat = null; ui.addCatOpen = false; render(); };
-  const form = h("form", { class: "panel sheet add", onsubmit: e => { e.preventDefault(); const v = input.value.trim(); if (!v) return; const ic = ui.addIcon, ct = ui.addCat; input.value = ""; ui.addIcon = null; ui.addPicker = false; ui.addCat = null; ui.addCatOpen = false; addItem(v, ic, ct); input._sync(); input.focus(); } },
+  const form = h("form", { class: "panel sheet add", onsubmit: e => { e.preventDefault(); const v = input.value.trim(); if (!v) return; const ic = ui.addIcon, ct = ui.addCat; input.value = ""; ui.addIcon = null; ui.addPicker = false; ui.addCat = null; ui.addCatOpen = false; const parts = splitEntries(v);
+      if (parts.length > 1) (async () => { for (const t of parts) await addItem(t); })(); else addItem(v, ic, ct);
+      input._sync(); input.focus(); } },
     h("div", { class: "sheet-head" },
       h("button", { type: "button", class: "ghost x", "aria-label": tr("close"), onclick: close }, iconEl("close")),
       h("h2", { class: "grow", text: tr("add.title") }),
@@ -787,6 +800,32 @@ function editSheet(i) {
   return h("div", { class: "sheet-wrap", onclick: e => { if (e.target === e.currentTarget) { ui.edit = null; ui.editIcon = null; render(); } } }, f);
 }
 
+// Long press on an item: move it to another category. Categories on this list come first, then the
+// other aisles, then your own; or type a new one. A move counts as a hand-picked category (catSet),
+// is remembered for that item, and turns the category headings on.
+function moveSheet(i) {
+  const close = () => { ui.move = null; render(); };
+  const onList = new Set(cur.items.map(x => x.cat || "other"));
+  const all = [...new Set([...[...onList].filter(c => c !== "other"), ...CATS.filter(c => c !== "other"), ...customCats(), "other"])];
+  const pick = c => { ui.move = null; moveItem(i, c); };
+  const f = h("form", { class: "panel sheet move", onsubmit: e => { e.preventDefault(); const v = catFromInput(e.target.mcat.value); if (v) pick(v); } },
+    h("div", { class: "sheet-head" },
+      h("button", { type: "button", class: "ghost x", "aria-label": tr("close"), onclick: close }, iconEl("close")),
+      h("h2", { class: "grow" }, h("span", { "aria-hidden": "true", text: (i.icon || "🛒") + " " }), tr("move.title", { name: i.name }))),
+    h("div", { class: "cat-list", role: "listbox" }, all.map(c => h("button", { type: "button", class: "chip" + ((i.cat || "other") === c ? " on" : "") + (onList.has(c) ? " here" : ""),
+      role: "option", "aria-selected": String((i.cat || "other") === c), onclick: () => pick(c) }, catLabel(c)))),
+    h("div", { class: "row" }, h("label", { class: "grow" }, tr("move.new"), h("input", { id: "mcat", name: "mcat", maxlength: 30, placeholder: tr("cat.typePh"), autocomplete: "off" })),
+      h("button", { type: "submit", class: "primary" }, tr("move.ok"))));
+  return h("div", { class: "sheet-wrap", onclick: e => { if (e.target === e.currentTarget) close(); } }, f);
+}
+async function moveItem(i, cat) {
+  if (cat === i.cat && i.catSet) { render(); return; }
+  i.cat = cat; i.catSet = true; render();
+  rememberMyCat(i.name, cat);
+  await updateDoc(doc(db, "lists", cur.id, "items", i.id), { cat, catSet: true }).catch(() => {});
+  await updateDoc(doc(db, "lists", cur.id), rememberUpd(i, false)).catch(() => {});
+}
+
 function listView() {
   const l = cur.list;
   if (cur.missing && !l) return [brand(null, ""), h("div", { class: "panel" }, h("p", { text: tr("list.missing") }), h("button", { onclick: goHome }, tr("tab.lists")))];
@@ -806,6 +845,7 @@ function listView() {
   const copyCode = async () => { try { await navigator.clipboard.writeText(l.code); toast(tr("invite.codeCopied")); } catch {} };
   const people = (l.memberUids || []).map(u => memberName(l, u));
   const editing = ui.edit && cur.items.find(i => i.id === ui.edit);
+  const moving = ui.move && cur.items.find(i => i.id === ui.move);
 
   const settings = ui.settings ? h("section", { class: "panel", id: "settings" },
     admin ? h("form", { class: "row", onsubmit: async e => { e.preventDefault(); await renameList(l, e.target.lname.value); ui.settings = false; render(); } },
@@ -845,7 +885,8 @@ function listView() {
       svgBtn({ class: "ghost icon-btn", "aria-label": tr("invite.share"), title: tr("invite.share"), onclick: share }, navigator.share ? ICON_SHARE : ICON_COPY),
       h("button", { class: "ghost icon-btn", "aria-label": tr("list.settings"), title: tr("list.settings"), "aria-expanded": String(!!ui.settings), onclick: openSettings }, iconEl("more", "", 22))),
     ui.adding ? addSheet(l) : null,
-    editing ? editSheet(editing) : null];
+    editing ? editSheet(editing) : null,
+    moving ? moveSheet(moving) : null];
 }
 
 /* ---------- open counts on the home screen ----------

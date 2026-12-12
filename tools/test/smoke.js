@@ -78,15 +78,27 @@ fs.mkdirSync(OUT, { recursive: true });
     await milkRow.locator(".qty-step").nth(0).click(); await p.waitForTimeout(200);
     ok("− down to 1 clears the amount and hides the buttons", (await milkQ()).qty === "" && !(await milkQ()).done && await milkRow.locator(".qty-step").count() === 0);
 
-    // Long press opens the edit sheet, without ticking the item, and the sheet stays open after lifting
+    // Long press: move the item to another category (not ticked; sheet stays open after lifting)
     const kb = await p.locator(".items .swipe", { hasText: "Kaffee" }).locator(".item-name").boundingBox();
     await p.mouse.move(kb.x + 10, kb.y + kb.height / 2); await p.mouse.down(); await p.waitForTimeout(650); await p.mouse.up(); await p.waitForTimeout(300);
-    const kaffee = await p.evaluate(() => [...window.__store].find(([k, v]) => k.startsWith("lists/l1/items/") && v.name === "Kaffee")[1]);
-    ok("long press opens edit (item not ticked)", (await p.inputValue("#ename").catch(() => "")) === "Kaffee" && !kaffee.done);
-    await p.click(".sheet.edit .x"); await p.waitForTimeout(300);
+    const kaffeeQ = () => p.evaluate(() => [...window.__store].find(([k, v]) => k.startsWith("lists/l1/items/") && v.name === "Kaffee")[1]);
+    ok("long press opens move-to-category (item not ticked)", await p.$(".sheet.move") !== null && !(await kaffeeQ()).done);
+    await shot("move-sheet");
+    await p.click(".sheet.move .chip:has-text('Snacks')"); await p.waitForTimeout(300);
+    const kfm = await kaffeeQ();
+    ok("picked category saved as hand-picked and remembered", kfm.cat === "snacks" && kfm.catSet === true && (await p.evaluate(() => JSON.parse(localStorage.getItem("ct-cats") || "{}").kaffee)) === "snacks" && await p.$(".sheet.move") === null);
 
     const l1 = await p.evaluate(() => window.__store.get("lists/l1"));
     ok("suggestion counts remembered", l1.recents.milch.n === 6 && l1.recents.hafermilch?.n === 1 && l1.openCount === 5);
+
+    // Commas split into several items; a decimal comma ("1,5 kg") stays one amount
+    await p.click(".tab--add"); await p.waitForTimeout(300);
+    await p.fill("#qadd", "Bananen, 1,5 kg Mehl, Senf"); await p.waitForTimeout(50);
+    ok("preview lists all three", (await p.$$(".many-item")).length === 3);
+    await p.press("#qadd", "Enter"); await p.waitForTimeout(1200);
+    const got = await p.evaluate(() => [...window.__store].filter(([k]) => k.startsWith("lists/l1/items/")).map(([, v]) => v));
+    ok("comma list adds three items", ["Bananen", "Mehl", "Senf"].every(n => got.some(v => v.name === n)) && got.find(v => v.name === "Mehl").qty === "1,5kg");
+    await p.click(".sheet-head .x"); await p.waitForTimeout(300);
 
     // Tick off, then clear the cart
     // Ticking right after a tab switch must not replay the page slide (the page used to wiggle sideways)
@@ -152,7 +164,7 @@ fs.mkdirSync(OUT, { recursive: true });
     await p.click(".sheet-head .x"); await p.waitForTimeout(200);
     const pz = await p.evaluate(() => [...window.__store].find(([k, v]) => k.startsWith("lists/l1/items/") && v.name === "Pizza")?.[1]);
     ok("item gets the picked emoji, list and phone remember it", pz?.icon === "🎉" && (await p.evaluate(() => window.__store.get("lists/l1").recents.pizza.icon)) === "🎉" && (await p.evaluate(() => JSON.parse(localStorage.getItem("ct-icons")).pizza)) === "🎉");
-    const rw = await p.$(".items .item-fg >> text=Kaffee"); const bw = await rw.boundingBox();
+    const rwAll = await p.$$(".items .item-fg"); let rw0 = null; for (const e of rwAll) if ((await e.$eval(".item-name", n => n.firstChild.textContent)) === "Kaffee") rw0 = e; await rw0.evaluate(e => e.scrollIntoView({ block: "center" })); await p.waitForTimeout(300); const bw = await rw0.boundingBox();
     await p.mouse.move(bw.x + 20, bw.y + bw.height / 2); await p.mouse.down();
     for (let i = 1; i <= 10; i++) await p.mouse.move(bw.x + 20 + i * 20, bw.y + bw.height / 2);
     await p.mouse.up(); await p.waitForTimeout(400);
@@ -185,7 +197,7 @@ fs.mkdirSync(OUT, { recursive: true });
     await p.keyboard.press("Enter"); await p.waitForTimeout(400); await p.click(".sheet-head .x"); await p.waitForTimeout(300);
     const sh = await p.evaluate(() => [...window.__store].find(([k, v]) => k.startsWith("lists/l1/items/") && v.name === "Shampoo")?.[1]);
     ok("item saved with your category, remembered on the phone, shown as a heading", sh?.cat === "Drogerie Müller" && (await p.evaluate(() => JSON.parse(localStorage.getItem("ct-cats")).shampoo)) === "Drogerie Müller" && /Drogerie Müller/.test(await p.textContent(".items")));
-    const rs = await p.$(".items .item-fg >> text=Shampoo"); const bs = await rs.boundingBox();
+    const rs = await p.$(".items .item-fg >> text=Shampoo"); await rs.evaluate(e => e.scrollIntoView({ block: "center" })); await p.waitForTimeout(300); const bs = await rs.boundingBox();
     await p.mouse.move(bs.x + 20, bs.y + bs.height / 2); await p.mouse.down();
     for (let i = 1; i <= 10; i++) await p.mouse.move(bs.x + 20 + i * 20, bs.y + bs.height / 2);
     await p.mouse.up(); await p.waitForTimeout(400);
