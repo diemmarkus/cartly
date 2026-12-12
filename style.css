@@ -221,3 +221,13 @@ html.sheet-open .tabbar{visibility:hidden}
 }
 @keyframes tab-from-left{from{transform:translateX(-28px);opacity:.3}}
 @keyframes tab-from-right{from{transform:translateX(28px);opacity:.3}}
+
+/* Emoji picker (add + edit sheets) */
+.icon-picker{display:flex;flex-direction:column;gap:8px}
+.icon-grid{max-height:176px;overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:10px;padding:6px;background:var(--bg)}
+.icon-grid .icon-picks{margin:0;gap:4px}
+.icon-grid .icon-pick{width:40px;height:40px;min-height:0;font-size:22px;border-color:transparent;background:none}
+.icon-grid .icon-pick.on{border-color:var(--accent-text);background:var(--accent-soft)}
+.icon-own{font-size:15px}
+.ico-btn{width:40px;height:40px;min-height:0;padding:0;border-radius:10px;border:1px dashed var(--line);background:var(--bg);font-size:22px;display:grid;place-items:center}
+.ico-btn.on{border:1.5px solid var(--accent-text);background:var(--accent-soft)}

@@ -191,3 +191,15 @@ export function nameFromLink(link) {
   } catch { return ""; }
 }
 export const linkHost = link => { try { return new URL(link).hostname.replace(/^www\./, ""); } catch { return ""; } };
+
+// Emojis offered in the picker: every icon the vocabulary uses, then a few extras. Any other emoji
+// can be typed with the phone's emoji keyboard.
+const EXTRA = ["🫐","🥥","🍠","🫘","🧆","🥙","🌮","🌯","🍔","🍟","🥟","🍜","🍲","🍛","🍣","🥘","🧇","🥯","🫓","🧁","🍩","🎂","🍮","🍭","🍯","🥛","🧋","🍹","🧉","🫖","🍶","🧃","🧊","🧈","🥄","🍴","🔪","🫙","🧴","🧽","🪣","🪥","🧻","🧸","🎈","🎉","🕯️","🪴","🌸","🎁","📦","🛍️","🧾","💡","🔧","🪛","🖊️","📎","✂️","🧦","👕","👟","🔋","🐟","🐦","🐹","🍽️","⭐","❤️","❗"];
+export const ALL_ICONS = [...new Set([...Object.values(CAT_ICON), ...RULES.map(r => r[1]), ...EXTRA])];
+// One emoji (incl. flags, skin tones, ZWJ sequences) and nothing else.
+export function oneEmoji(s) {
+  s = String(s || "").trim(); if (!s) return "";
+  const seg = typeof Intl.Segmenter === "function" ? [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(s)].map(x => x.segment) : [s];
+  const g = seg[seg.length - 1]; // the last one typed
+  return /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(g) ? g : "";
+}

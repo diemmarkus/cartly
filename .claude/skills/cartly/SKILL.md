@@ -32,6 +32,7 @@ Shared grocery lists, built as a sibling of MoneTrip (diemmarkus/monetrip) with 
 - Share target (Android, installed app): manifest `share_target` GET → `?share_title/share_text/share_url`; `readShare()` keeps it in sessionStorage across sign-in, `shareView()` asks which list. iOS Safari has no share target support.
 - Page titles: a link added without a name is renamed to the page title via `TITLE_API` (firebase-config.js; empty = off), served by `tools/title-worker/worker.js` on Cloudflare.
 - Navigation (like Stonks): bottom `tabbar()` List · raised + · Lists; last list in localStorage `ct-last`, app opens on it; swipe sideways between tabs (not on item rows).
+- Own emojis: `iconPicker()` in add (tap the preview emoji) and edit sheets, any emoji via keyboard (`oneEmoji`). Remembered in list `recents` and on the phone (`ct-icons`); order: picked > list > phone > vocabulary.
 - Items grouped by aisle; tap ticks (moves to "In the cart"), Clear deletes ticked items with Undo. Swipe left delete (Undo), right edit.
 - `openCount` on the list doc is kept in sync while a list is open, for the home screen pill.
 

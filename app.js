@@ -3,10 +3,10 @@ import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signI
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, query, where, onSnapshot, getDoc, setDoc as fsSet, updateDoc as fsUpdate, deleteDoc as fsDelete, arrayUnion, deleteField }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=11";
-import { CATS, CAT_ICON, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=11";
-import { t as tr, lang, setLang, locale } from "./i18n.js?v=11";
-import { legalDoc } from "./legal.js?v=11";
+import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=13";
+import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=13";
+import { t as tr, lang, setLang, locale } from "./i18n.js?v=13";
+import { legalDoc } from "./legal.js?v=13";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -268,7 +268,32 @@ async function renameFromTitle(listId, id, autoName, link) {
   if (now) { cur.items = cur.items.map(i => i.id === id ? { ...i, ...upd } : i); render(); }
   await updateDoc(doc(db, "lists", listId, "items", id), upd).catch(() => {});
 }
-async function addItem(text) {
+/* ---------- your own emojis ----------
+   An emoji picked by hand is remembered for that item name: on the list (shared with everyone on it,
+   under "recents") and on this phone (localStorage, so it carries over to your other lists).
+   Order when adding: picked now > the list's memory > this phone's memory > the built-in vocabulary. */
+const ICONS_KEY = "ct-icons";
+const myIcons = () => { try { return JSON.parse(localStorage.getItem(ICONS_KEY)) || {}; } catch { return {}; } };
+function rememberMyIcon(name, icon) {
+  const k = itemKey(name); if (!k || !icon) return;
+  const m = myIcons(); if (icon === guess(name).icon) delete m[k]; else m[k] = icon;
+  const keys = Object.keys(m); if (keys.length > 300) delete m[keys[0]]; // keep it small
+  try { localStorage.setItem(ICONS_KEY, JSON.stringify(m)); } catch {}
+}
+const iconFor = (name, r) => r?.icon || myIcons()[itemKey(name)] || guess(name).icon;
+// The picker: a grid of grocery emojis plus a field for any emoji from the keyboard.
+function iconPicker(current, onPick) {
+  const grid = h("div", { class: "icon-picks", role: "listbox", "aria-label": tr("edit.icon") });
+  const mark = ic => grid.querySelectorAll(".icon-pick").forEach(b => { b.classList.toggle("on", b.textContent === ic); b.setAttribute("aria-selected", String(b.textContent === ic)); });
+  const icons = [...new Set([current, ...ALL_ICONS].filter(Boolean))];
+  grid.append(...icons.map(ic => h("button", { type: "button", class: "icon-pick" + (ic === current ? " on" : ""), role: "option", "aria-selected": String(ic === current), onpointerdown: e => e.preventDefault(),
+    onclick: () => { mark(ic); onPick(ic); } }, ic)));
+  const own = h("input", { class: "icon-own", type: "text", inputmode: "text", maxlength: 16, placeholder: tr("icon.typeOwn"), "aria-label": tr("icon.typeOwn"), autocomplete: "off",
+    oninput: e => { const ic = oneEmoji(e.target.value); if (ic) { e.target.value = ""; if (!icons.includes(ic)) { grid.prepend(h("button", { type: "button", class: "icon-pick", role: "option", onclick: () => { mark(ic); onPick(ic); } }, ic)); icons.unshift(ic); } mark(ic); onPick(ic); } } });
+  return h("div", { class: "icon-picker" }, h("div", { class: "icon-grid" }, grid), own);
+}
+
+async function addItem(text, pickedIcon) {
   const { name, qty, link: typedLink, fromLink } = parseEntry(text); if (!name) return;
   const k = itemKey(name), dup = onList(k);
   if (dup) { // already on the list: update amount / link instead of a second row
@@ -277,7 +302,8 @@ async function addItem(text) {
     ui.justAdded = [...(ui.justAdded || []), tr("item.alreadyShort", { name: dup.name })]; render(); return;
   }
   const r = recentFor(name), g = guess(name);
-  const item = { name: name.charAt(0).toLocaleUpperCase(locale()) + name.slice(1), qty, cat: r?.cat || g.cat, icon: r?.icon || g.icon, done: false, at: Date.now(), by: me.uid };
+  const item = { name: name.charAt(0).toLocaleUpperCase(locale()) + name.slice(1), qty, cat: r?.cat || g.cat, icon: pickedIcon || iconFor(name, r), done: false, at: Date.now(), by: me.uid };
+  if (pickedIcon) rememberMyIcon(name, pickedIcon);
   const link = typedLink || safeLink(r?.link); if (link) item.link = link; // a remembered link comes back with the item
   if (r?.name && itemKey(r.name) === k) item.name = r.name; // keep the spelling the list already uses
   const id = rid(16), l = cur.list;
@@ -307,7 +333,8 @@ async function clearCart() {
 async function saveEdit(i, f) {
   const name = f.ename.value.trim(); if (!name) return;
   const item = { name, qty: f.eqty.value.trim(), cat: f.ecat.value, icon: f.dataset.icon || i.icon, link: safeLink(f.elink.value) };
-  ui.edit = null; render();
+  if (item.icon !== i.icon) rememberMyIcon(name, item.icon);
+  ui.edit = null; ui.editIcon = null; render();
   await updateDoc(doc(db, "lists", cur.id, "items", i.id), item);
   await updateDoc(doc(db, "lists", cur.id), rememberUpd(item, false)).catch(() => {});
 }
@@ -545,19 +572,22 @@ function addSheet(l) {
     // Live preview of what Enter will add: emoji, name, amount.
     const pv = $("#addpreview");
     if (pv) { const m = parseEntry(input.value); const r = recentFor(m.name), g = guess(m.name);
-      pv.replaceChildren(...(m.name ? [h("span", { class: "item-ico", text: r?.icon || g.icon }), h("span", { class: "grow", text: m.name }), m.qty ? h("span", { class: "qty num", text: m.qty }) : null,
+      const ico = ui.addIcon || iconFor(m.name, r);
+      pv.replaceChildren(...(m.name ? [h("button", { type: "button", class: "item-ico ico-btn" + (ui.addPicker ? " on" : ""), "aria-label": tr("icon.change"), title: tr("icon.change"), "aria-expanded": String(!!ui.addPicker),
+          onpointerdown: e => e.preventDefault(), onclick: () => { ui.addPicker = !ui.addPicker; render(); } }, ico), h("span", { class: "grow", text: m.name }), m.qty ? h("span", { class: "qty num", text: m.qty }) : null,
         m.link ? h("span", { class: "muted small link-host", text: "🔗 " + linkHost(m.link) }) : null,
         h("span", { class: "muted small", text: tr("cat." + (r?.cat || g.cat)) })] : [h("span", { class: "muted small", text: tr("add.hint") })]).filter(Boolean)); }
   };
   input.addEventListener("input", input._sync);
-  const close = () => { ui.adding = false; ui.justAdded = []; render(); };
-  const form = h("form", { class: "panel sheet add", onsubmit: e => { e.preventDefault(); const v = input.value.trim(); if (!v) return; input.value = ""; addItem(v); input._sync(); input.focus(); } },
+  const close = () => { ui.adding = false; ui.justAdded = []; ui.addIcon = null; ui.addPicker = false; render(); };
+  const form = h("form", { class: "panel sheet add", onsubmit: e => { e.preventDefault(); const v = input.value.trim(); if (!v) return; const ic = ui.addIcon; input.value = ""; ui.addIcon = null; ui.addPicker = false; addItem(v, ic); input._sync(); input.focus(); } },
     h("div", { class: "sheet-head" },
       h("button", { type: "button", class: "ghost x", "aria-label": tr("close"), onclick: close }, "✕"),
       h("h2", { class: "grow", text: tr("add.title") }),
       h("button", { class: "primary", type: "submit" }, tr("add"))),
     input,
     h("div", { id: "addpreview", class: "preview" }),
+    ui.addPicker ? iconPicker(ui.addIcon || (() => { const m = parseEntry($("#qadd")?.value || ""); return m.name ? iconFor(m.name, recentFor(m.name)) : ""; })(), ic => { ui.addIcon = ic; ui.addPicker = false; render(); $("#qadd")?.focus(); }) : null,
     ui.justAdded?.length ? h("p", { class: "muted small just" }, tr("add.just") + " ", ui.justAdded.slice(-6).join(", ")) : null,
     sugBox);
   return h("div", { class: "sheet-wrap" + (ui.addAnim ? " anim" : ""), onclick: e => { if (e.target === e.currentTarget) close(); } }, form);
@@ -566,13 +596,11 @@ function openAdd() { ui.adding = true; ui.addAnim = true; ui.justAdded = []; ren
 
 function editSheet(i) {
   const f = h("form", { class: "panel sheet edit", onsubmit: e => { e.preventDefault(); saveEdit(i, e.target); } });
-  f.dataset.icon = i.icon || "";
-  const icons = [...new Set([i.icon, guess(i.name).icon, ...Object.values(CAT_ICON)].filter(Boolean))];
-  const pick = h("div", { class: "icon-picks" }, icons.map(ic => h("button", { type: "button", class: "icon-pick" + (ic === f.dataset.icon ? " on" : ""), "aria-label": ic,
-    onclick: e => { f.dataset.icon = ic; pick.querySelectorAll(".icon-pick").forEach(b => b.classList.toggle("on", b === e.currentTarget)); } }, ic)));
+  f.dataset.icon = ui.editIcon || i.icon || "";
+  const pick = iconPicker(f.dataset.icon, ic => { f.dataset.icon = ui.editIcon = ic; });
   f.append(
     h("div", { class: "sheet-head" },
-      h("button", { type: "button", class: "ghost x", "aria-label": tr("cancel"), onclick: () => { ui.edit = null; render(); } }, "✕"),
+      h("button", { type: "button", class: "ghost x", "aria-label": tr("cancel"), onclick: () => { ui.edit = null; ui.editIcon = null; render(); } }, "✕"),
       h("h2", { class: "grow", text: tr("edit.title") }),
       h("button", { class: "primary", type: "submit" }, tr("save"))),
     h("div", { class: "row" },
@@ -582,7 +610,7 @@ function editSheet(i) {
     h("label", {}, tr("edit.aisle"), h("select", { id: "ecat", name: "ecat" },
       CATS.map(c => h("option", { value: c, selected: c === i.cat }, CAT_ICON[c] + " " + tr("cat." + c))))),
     h("div", {}, h("span", { class: "lbl", text: tr("edit.icon") }), pick));
-  return h("div", { class: "sheet-wrap", onclick: e => { if (e.target === e.currentTarget) { ui.edit = null; render(); } } }, f);
+  return h("div", { class: "sheet-wrap", onclick: e => { if (e.target === e.currentTarget) { ui.edit = null; ui.editIcon = null; render(); } } }, f);
 }
 
 function listView() {

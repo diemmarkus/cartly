@@ -53,11 +53,11 @@ const DICT = {
     "leave.button": "Leave list", "leave.confirm": "Leave “{name}”? You can join again with the code.",
 
     "add.title": "Add items", "add.label": "What do you need?", "add.ph": "e.g. 2 milk, bread, 500g flour",
-    "add.hint": "Type an item, with an amount or a link if you like. Enter adds it and you can keep going.",
+    "add.hint": "Type an item, with an amount or a link if you like. Tap the emoji to change it. Enter adds it and you can keep going.",
     "add.often": "Often bought", "add.matches": "Bought before", "add.just": "Added:",
     "item.alreadyShort": "{name} (already on the list)",
     "item.deleted": "{name} removed", "item.openLink": "Open link ({host})",
-    "edit.title": "Edit item", "edit.name": "Item", "edit.qty": "Amount", "edit.link": "Link (optional)", "edit.aisle": "Aisle", "edit.icon": "Icon",
+    "edit.title": "Edit item", "edit.name": "Item", "edit.qty": "Amount", "edit.link": "Link (optional)", "edit.aisle": "Aisle", "edit.icon": "Emoji", "icon.change": "Change emoji", "icon.typeOwn": "Or type any emoji ⌨️",
     "cart.title": { one: "In the cart · 1", other: "In the cart · {n}" }, "cart.clear": "Clear",
     "cart.cleared": { one: "1 item cleared", other: "{n} items cleared" },
 
@@ -122,11 +122,11 @@ const DICT = {
     "leave.button": "Liste verlassen", "leave.confirm": "„{name}“ verlassen? Mit dem Code kannst du wieder beitreten.",
 
     "add.title": "Hinzufügen", "add.label": "Was brauchst du?", "add.ph": "z. B. 2 Milch, Brot, 500g Mehl",
-    "add.hint": "Artikel eintippen, gern mit Menge oder Link. Enter fügt hinzu, und du kannst gleich weitermachen.",
+    "add.hint": "Artikel eintippen, gern mit Menge oder Link. Tipp aufs Emoji, um es zu ändern. Enter fügt hinzu, und du kannst gleich weitermachen.",
     "add.often": "Oft gekauft", "add.matches": "Schon mal gekauft", "add.just": "Hinzugefügt:",
     "item.alreadyShort": "{name} (steht schon drauf)",
     "item.deleted": "{name} entfernt", "item.openLink": "Link öffnen ({host})",
-    "edit.title": "Eintrag bearbeiten", "edit.name": "Artikel", "edit.qty": "Menge", "edit.link": "Link (optional)", "edit.aisle": "Abteilung", "edit.icon": "Symbol",
+    "edit.title": "Eintrag bearbeiten", "edit.name": "Artikel", "edit.qty": "Menge", "edit.link": "Link (optional)", "edit.aisle": "Abteilung", "edit.icon": "Emoji", "icon.change": "Emoji ändern", "icon.typeOwn": "Oder ein beliebiges Emoji tippen ⌨️",
     "cart.title": { one: "Im Wagerl · 1", other: "Im Wagerl · {n}" }, "cart.clear": "Leeren",
     "cart.cleared": { one: "1 Eintrag entfernt", other: "{n} Einträge entfernt" },
 

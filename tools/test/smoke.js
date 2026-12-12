@@ -104,6 +104,26 @@ fs.mkdirSync(OUT, { recursive: true });
     await p.fill("#elink", "javascript:alert(1)"); await p.click(".sheet.edit button[type=submit]"); await p.waitForTimeout(400);
     ok("unsafe links are not saved", !(await p.evaluate(() => window.__store.get("lists/l1/items/i2").link)));
 
+    // Own emojis: pick one while adding, type any emoji when editing; both are remembered
+    await p.click(".tab--add"); await p.waitForTimeout(300);
+    await p.fill("#qadd", "Pizza"); await p.waitForTimeout(50);
+    await p.click("#addpreview .ico-btn"); await p.waitForTimeout(200);
+    ok("tapping the emoji opens the picker", (await p.$$(".icon-picker .icon-pick")).length > 80);
+    await shot("emoji-picker");
+    await p.click(".icon-picker .icon-pick >> text=🎉"); await p.waitForTimeout(150);
+    ok("picked emoji shows in the preview", (await p.textContent("#addpreview .ico-btn")) === "🎉");
+    await p.keyboard.press("Enter"); await p.waitForTimeout(400);
+    await p.click(".sheet-head .x"); await p.waitForTimeout(200);
+    const pz = await p.evaluate(() => [...window.__store].find(([k, v]) => k.startsWith("lists/l1/items/") && v.name === "Pizza")?.[1]);
+    ok("item gets the picked emoji, list and phone remember it", pz?.icon === "🎉" && (await p.evaluate(() => window.__store.get("lists/l1").recents.pizza.icon)) === "🎉" && (await p.evaluate(() => JSON.parse(localStorage.getItem("ct-icons")).pizza)) === "🎉");
+    const rw = await p.$(".items .item-fg >> text=Kaffee"); const bw = await rw.boundingBox();
+    await p.mouse.move(bw.x + 20, bw.y + bw.height / 2); await p.mouse.down();
+    for (let i = 1; i <= 10; i++) await p.mouse.move(bw.x + 20 + i * 20, bw.y + bw.height / 2);
+    await p.mouse.up(); await p.waitForTimeout(400);
+    await p.fill(".sheet.edit .icon-own", "🦄"); await p.waitForTimeout(100);
+    await p.click(".sheet.edit button[type=submit]"); await p.waitForTimeout(400);
+    ok("typed emoji saved and remembered", (await p.evaluate(() => [...window.__store].find(([k, v]) => k.startsWith("lists/l1/items/") && v.name === "Kaffee")[1].icon)) === "🦄" && (await p.evaluate(() => JSON.parse(localStorage.getItem("ct-icons")).kaffee)) === "🦄");
+
     // Language switch
     await p.click("#acctbtn"); await p.click(".menu-item[lang=de]"); await p.waitForTimeout(200);
     ok("language switches to German", /Obst & Gemüse/.test(await p.textContent(".items")));
@@ -114,6 +134,8 @@ fs.mkdirSync(OUT, { recursive: true });
     await p.click(".tab[data-tab=lists]"); await p.waitForTimeout(200);
     await p.fill("#newname", "Weekend"); await p.click("form.row button[type=submit]"); await p.waitForTimeout(900);
     ok("new list opens", (await p.textContent(".list-title")) === "Weekend");
+    await p.click(".tab--add"); await p.waitForTimeout(300); await p.fill("#qadd", "Pizza"); await p.keyboard.press("Enter"); await p.waitForTimeout(400); await p.click(".sheet-head .x"); await p.waitForTimeout(200);
+    ok("your emoji follows you to another list", /🎉/.test(await p.textContent(".items")));
 
     // Tabs: Lists ↔ List, + from the Lists tab adds to the last list, reopening lands on the last list
     await p.click(".tab[data-tab=lists]"); await p.waitForTimeout(300);
