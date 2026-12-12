@@ -1,11 +1,10 @@
 // Firebase web app config for Cartly. These values are public by design;
 // access to data is protected by firestore.rules.
-// TODO: replace with the config from Firebase console → Project settings → Your apps → Web.
 export const firebaseConfig = {
-  apiKey: "REPLACE_ME",
-  authDomain: "REPLACE_ME.firebaseapp.com",
-  projectId: "REPLACE_ME",
-  storageBucket: "REPLACE_ME.firebasestorage.app",
-  messagingSenderId: "REPLACE_ME",
-  appId: "REPLACE_ME"
+  apiKey: "AIzaSyBJZtl5mXqXA6-_-Ejh2BeRSnIUbYFLYn8",
+  authDomain: "cartly-2c938.firebaseapp.com",
+  projectId: "cartly-2c938",
+  storageBucket: "cartly-2c938.firebasestorage.app",
+  messagingSenderId: "320270159589",
+  appId: "1:320270159589:web:282d50aebc51cc274e8e0c"
 };
