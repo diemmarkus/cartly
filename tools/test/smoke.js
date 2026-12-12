@@ -48,7 +48,7 @@ fs.mkdirSync(OUT, { recursive: true });
   ok("ticked item sits in the cart", /1/.test(await p.textContent(".cart-toggle")));
 
   if (!process.env.GUEST) {
-    await p.click("#fab"); await p.waitForTimeout(400);
+    await p.click(".tab--add"); await p.waitForTimeout(400);
     ok("+ opens the add sheet with focus", await p.evaluate(() => document.activeElement?.id === "qadd"));
     ok("suggestions show often bought items", (await p.$$(".sugs .chip")).length === 3);
     await p.fill("#qadd", "2 Milch"); await p.waitForTimeout(100);
@@ -82,7 +82,7 @@ fs.mkdirSync(OUT, { recursive: true });
     ok("edit saved", (await p.evaluate(() => window.__store.get("lists/l1/items/i2").qty)) === "1kg");
 
     // Links: with a name, alone (the name comes from the link), and via the edit sheet
-    await p.click("#fab"); await p.waitForTimeout(300);
+    await p.click(".tab--add"); await p.waitForTimeout(300);
     await p.fill("#qadd", "Kaffeefilter https://shop.example/filter-4"); await p.waitForTimeout(50);
     ok("preview shows the link's site", /shop\.example/.test(await p.textContent("#addpreview")));
     await p.keyboard.press("Enter"); await p.waitForTimeout(400);
@@ -111,9 +111,22 @@ fs.mkdirSync(OUT, { recursive: true });
     await p.click("#acctbtn"); await p.click(".menu-item[lang=en]"); await p.waitForTimeout(200);
 
     // Create a list
-    await p.click(".back-icon"); await p.waitForTimeout(200);
+    await p.click(".tab[data-tab=lists]"); await p.waitForTimeout(200);
     await p.fill("#newname", "Weekend"); await p.click("form.row button[type=submit]"); await p.waitForTimeout(900);
     ok("new list opens", (await p.textContent(".list-title")) === "Weekend");
+
+    // Tabs: Lists ↔ List, + from the Lists tab adds to the last list, reopening lands on the last list
+    await p.click(".tab[data-tab=lists]"); await p.waitForTimeout(300);
+    ok("Lists tab shows the overview", (await p.$$(".list-row")).length >= 2 && await p.$(".tab[data-tab=lists][aria-current=page]") !== null);
+    await shot("tabs-lists");
+    ok("List tab carries the last list's name", /Weekend/.test(await p.textContent(".tab[data-tab=list]")));
+    await p.click(".tab--add"); await p.waitForTimeout(400);
+    ok("+ on the Lists tab opens the last list's add sheet", (await p.textContent(".list-title")) === "Weekend" && await p.$(".sheet.add") !== null);
+    await p.click(".sheet-head .x"); await p.waitForTimeout(200);
+    // (the fake database starts fresh on reload, so remember a list that exists there)
+    await p.evaluate(() => localStorage.setItem("ct-last", "l2"));
+    await p.goto("http://ct.local/index.html"); await p.waitForTimeout(800);
+    ok("app opens on the last list", (await p.textContent(".list-title").catch(() => "")) === "Party Saturday");
   } else {
     ok("guest sees no create form", true);
   }

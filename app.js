@@ -3,10 +3,10 @@ import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signI
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, query, where, onSnapshot, getDoc, setDoc as fsSet, updateDoc as fsUpdate, deleteDoc as fsDelete, arrayUnion, deleteField }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=9";
-import { CATS, CAT_ICON, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=9";
-import { t as tr, lang, setLang, locale } from "./i18n.js?v=9";
-import { legalDoc } from "./legal.js?v=9";
+import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=11";
+import { CATS, CAT_ICON, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=11";
+import { t as tr, lang, setLang, locale } from "./i18n.js?v=11";
+import { legalDoc } from "./legal.js?v=11";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -119,15 +119,64 @@ function watchLists() {
     if (!cur.id) render();
   }, () => { setBusy("lists", "off"); toast(tr("err.loadLists")); });
 }
+/* ---------- tabs (like Stonks): List · + · Lists ----------
+   "List" is the list you used last (remembered on this device), "Lists" is the overview with
+   create/join. The raised + adds to the current list. Swipe sideways to switch tabs. */
+const LAST_KEY = "ct-last";
+const lastListId = () => { try { return localStorage.getItem(LAST_KEY) || null; } catch { return null; } };
+const setLastList = id => { try { id ? localStorage.setItem(LAST_KEY, id) : localStorage.removeItem(LAST_KEY); } catch {} };
+const lastList = () => { const id = lastListId(); return id && (!listsLoaded || lists.some(l => l.id === id)) ? id : null; };
+let tabAnim = null; // "left" | "right": where the next view slides in from
+function goTab(tab, from) {
+  if (tab === "list") { const id = cur.id || lastList(); if (!id) return; tabAnim = from || "left"; if (cur.id !== id) openList(id); else render(); }
+  else { if (!cur.id) return; tabAnim = from || "right"; goHome(); }
+}
+function plusAction() {
+  if (cur.id) return openAdd();
+  const id = lastList();
+  if (id) { tabAnim = "left"; openList(id); openAdd(); return; }
+  const f = $("#newname") || $("#jcode"); f?.focus(); f?.scrollIntoView({ block: "center", behavior: "smooth" });
+}
+const TAB_LIST = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg>';
+const TAB_LISTS = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/></svg>';
+const TAB_PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+function tabbar() {
+  const lid = cur.id || lastList(), lname = (cur.id ? cur.list?.name : lists.find(l => l.id === lid)?.name) || tr("tab.list");
+  const tab = (key, label, svg, on, onclick, disabled) => {
+    const a = h("button", { class: "tab", "data-tab": key, "aria-current": on ? "page" : null, disabled: disabled || null, onclick }, h("span", { class: "tab-ico" }), h("span", { class: "tab-lbl", text: label }));
+    a.querySelector(".tab-ico").innerHTML = svg; return a;
+  };
+  const plus = h("button", { class: "tab tab--add", "data-tab": "add", "aria-label": tr("add.title"), "aria-current": ui.adding ? "page" : null, onclick: plusAction }, h("span", { class: "tab__plus" }));
+  plus.querySelector(".tab__plus").innerHTML = TAB_PLUS;
+  return h("nav", { class: "tabbar", id: "tabbar", "aria-label": tr("tab.nav") },
+    tab("list", lname, TAB_LIST, !!cur.id, () => goTab("list"), !lid),
+    plus,
+    tab("lists", tr("tab.lists"), TAB_LISTS, !cur.id, () => goTab("lists")));
+}
+// Swipe sideways between the two tabs — not on item rows (they swipe to delete/edit), inputs, sheets or menus.
+let tswipe = null;
+document.addEventListener("touchstart", e => {
+  tswipe = null;
+  if (!me || ui.legal || ui.share || ui.adding || ui.edit || e.touches.length !== 1) return;
+  if (e.target.closest?.(".swipe, input, textarea, select, .tabbar, .menu, .sheet-wrap, .sugs")) return;
+  const t = e.touches[0]; tswipe = { x: t.clientX, y: t.clientY, t: Date.now() };
+}, { passive: true });
+document.addEventListener("touchend", e => {
+  if (!tswipe) return; const t = e.changedTouches[0], dx = t.clientX - tswipe.x, dy = t.clientY - tswipe.y, dt = Date.now() - tswipe.t; tswipe = null;
+  if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.5 || dt > 700) return;
+  if (dx < 0 && cur.id) goTab("lists", "right");       // finger to the left → the tab on the right
+  else if (dx > 0 && !cur.id) goTab("list", "left");
+}, { passive: true });
+
 function openList(id) {
-  closeList();
+  closeList(); setLastList(id);
   cur.id = id; cur.list = lists.find(l => l.id === id) || null;
   if (location.hash !== "#list-" + id) location.hash = "list-" + id;
   setBusy("items", "on");
   cur.unsubs.push(onSnapshot(doc(db, "lists", id), s => {
     if (!s.exists() && s.metadata?.fromCache) return;
-    cur.list = s.exists() ? { id: s.id, ...s.data() } : null; if (!cur.list) cur.missing = true; render();
-  }, () => { cur.missing = true; render(); }));
+    cur.list = s.exists() ? { id: s.id, ...s.data() } : null; if (!cur.list) { cur.missing = true; setLastList(null); } render();
+  }, () => { cur.missing = true; setLastList(null); render(); }));
   cur.unsubs.push(onSnapshot(collection(db, "lists", id, "items"), { includeMetadataChanges: true }, s => {
     setBusy("items", s.metadata?.fromCache ? "on" : "off");
     if (s.empty && s.metadata?.fromCache && !cur.loaded) return;
@@ -159,12 +208,12 @@ async function joinByCode(code) {
   openList(listId);
 }
 async function deleteList(l) {
-  const items = cur.items.slice(), id = l.id; closeList(); goHome();
+  const items = cur.items.slice(), id = l.id; setLastList(null); closeList(); goHome();
   for (const i of items) await deleteDoc(doc(db, "lists", id, "items", i.id)).catch(() => {});
   await deleteDoc(doc(db, "lists", id)); toast(tr("del.done", { name: l.name }));
 }
 async function leaveList(l) {
-  const id = l.id; closeList(); goHome();
+  const id = l.id; setLastList(null); closeList(); goHome();
   await updateDoc(doc(db, "lists", id), { memberUids: (l.memberUids || []).filter(u => u !== me.uid), [`members.${me.uid}`]: deleteField() });
 }
 async function renameList(l, name) { name = name.trim(); if (name && name !== l.name) await updateDoc(doc(db, "lists", l.id), { name }); }
@@ -378,7 +427,11 @@ addEventListener("hashchange", () => { const l = legalHash(); if (l !== ui.legal
 function render() {
   const ae = document.activeElement?.id, saved = {};
   for (const el of app.querySelectorAll("input[id],select[id]")) saved[el.id] = el.value;
-  app.replaceChildren(...[...(ui.legal ? legalView(ui.legal) : !me ? signInView() : cur.id ? listView() : ui.share ? shareView() : homeView()), legalFooter()].filter(Boolean));
+  const tabs = me && !ui.legal && !ui.share;
+  app.replaceChildren(...[...(ui.legal ? legalView(ui.legal) : !me ? signInView() : cur.id ? listView() : ui.share ? shareView() : homeView()), legalFooter(), tabs ? tabbar() : null].filter(Boolean));
+  document.body.classList.toggle("has-tabbar", !!tabs);
+  if (tabAnim && !matchMedia("(prefers-reduced-motion: reduce)").matches) { app.dataset.enter = tabAnim; app.getAnimations?.().forEach(a => a.cancel()); void app.offsetWidth; app.classList.remove("tab-in"); void app.offsetWidth; app.classList.add("tab-in"); }
+  tabAnim = null;
   const sp = document.getElementById("splash");
   if (sp && !sp.classList.contains("done")) { sp.classList.add("done"); setTimeout(() => sp.remove(), 400); }
   // Typed values survive a redraw (live updates redraw everything); inputs new on screen keep their defaults.
@@ -442,7 +495,7 @@ function homeView() {
       h("span", { class: "list-ico", "aria-hidden": "true", text: "🛒" }),
       h("span", { class: "grow" }, h("b", { text: l.name }), h("br"),
         h("span", { class: "muted small", text: tr("home.people", { n: (l.memberUids || []).length }) })),
-      typeof open === "number" ? h("span", { class: "pill", text: String(open) }) : null,
+      open > 0 ? h("span", { class: "pill", text: String(open) }) : null,
       h("span", { class: "chev", "aria-hidden": "true", text: "›" }));
   });
   return [brand(), installCard(),
@@ -534,8 +587,8 @@ function editSheet(i) {
 
 function listView() {
   const l = cur.list;
-  if (cur.missing && !l) return [brand(goHome), h("div", { class: "panel" }, h("p", { text: tr("list.missing") }), h("button", { onclick: goHome }, tr("back")))];
-  if (!l) return [brand(goHome, ""), h("div", { class: "panel" }, h("p", { class: "muted", text: tr("loading") }))];
+  if (cur.missing && !l) return [brand(null, ""), h("div", { class: "panel" }, h("p", { text: tr("list.missing") }), h("button", { onclick: goHome }, tr("tab.lists")))];
+  if (!l) return [brand(null, ""), h("div", { class: "panel" }, h("p", { class: "muted", text: tr("loading") }))];
   const admin = l.createdBy === me.uid;
   const open = openItems(), done = doneItems();
   // Group open items by aisle, in shopping order; inside an aisle, oldest first (the order they were added).
@@ -556,7 +609,7 @@ function listView() {
     admin ? h("button", { class: "danger", onclick: () => { if (confirm(tr("del.confirm", { name: l.name }))) deleteList(l); } }, tr("del.button"))
       : h("button", { class: "danger", onclick: () => { if (confirm(tr("leave.confirm", { name: l.name }))) leaveList(l); } }, tr("leave.button"))) : null;
 
-  return [brand(goHome, l.name),
+  return [brand(null, l.name),
     h("section", { class: "panel invite" },
       h("div", { class: "grow" },
         h("span", { class: "muted small", text: tr("list.people", { n: people.length }) + ": " }), h("span", { class: "small", text: people.join(", ") })),
@@ -577,7 +630,6 @@ function listView() {
           h("span", { class: "caret" + (ui.cartOpen ? " open" : ""), "aria-hidden": "true", text: "›" }), " ", tr("cart.title", { n: done.length })),
         h("button", { class: "ghost clear", onclick: clearCart }, tr("cart.clear"))),
       ui.cartOpen ? done.map(i => itemRow(i, l)) : null) : null,
-    !ui.adding && !editing ? h("button", { id: "fab", class: "fab", "aria-label": tr("add.title"), onclick: openAdd }, h("span", { text: "+" })) : null,
     ui.adding ? addSheet(l) : null,
     editing ? editSheet(editing) : null];
 }
@@ -664,5 +716,6 @@ onAuthStateChanged(auth, async user => {
   const j = location.hash.match(/^#join-([A-Za-z0-9]{6})$/), lm = location.hash.match(/^#list-([a-z0-9]+)$/);
   if (j) { try { await joinByCode(j[1]); } catch (e) { history.replaceState(null, "", location.pathname); render(); toast(e.known ? e.message : tr("err.generic")); } }
   else if (lm && !ui.share) openList(lm[1]);
+  else if (!ui.share && lastListId()) openList(lastListId()); // open on the list used last, like a tab app
   else render();
 });
