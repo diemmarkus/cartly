@@ -3,10 +3,10 @@ import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signI
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, query, where, onSnapshot, getDoc, setDoc as fsSet, updateDoc as fsUpdate, deleteDoc as fsDelete, arrayUnion, deleteField }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=8";
-import { CATS, CAT_ICON, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=8";
-import { t as tr, lang, setLang, locale } from "./i18n.js?v=8";
-import { legalDoc } from "./legal.js?v=8";
+import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=9";
+import { CATS, CAT_ICON, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=9";
+import { t as tr, lang, setLang, locale } from "./i18n.js?v=9";
+import { legalDoc } from "./legal.js?v=9";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");

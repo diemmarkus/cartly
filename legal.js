@@ -80,8 +80,9 @@ function privacy(l) {
       ] },
       { h: "Dienste, die wir nutzen", p: [
         `Firebase Authentication und Cloud Firestore (Google Ireland Ltd., Gordon House, Barrow Street, Dublin 4, Irland): Anmeldung und Speicherung der Listen. Die Datenbank liegt in der Region ${o.firestoreRegion}. Der Programmcode von Firebase wird von Servern von Google (www.gstatic.com) geladen, dein Google-Profilbild ebenfalls von Google; dabei wird deine IP-Adresse an Google übermittelt.`,
+        "Cloudflare Workers (Cloudflare, Inc., USA): Wenn du einen Link ohne Namen hinzufügst, ruft ein kleiner Dienst auf Cloudflare den Titel dieser Seite ab. Dabei werden der Link und deine IP-Adresse an Cloudflare übermittelt; gespeichert wird nichts.",
         "GitHub Pages (GitHub B.V., Niederlande, Tochter der GitHub Inc., USA): Hosting der Website. Beim Aufruf verarbeitet GitHub technisch notwendige Daten wie deine IP-Adresse.",
-        "Google und GitHub sind nach dem EU-US Data Privacy Framework zertifiziert; eine Übermittlung in die USA stützt sich darauf (Art. 45 DSGVO) sowie auf Standardvertragsklauseln.",
+        "Google, GitHub und Cloudflare sind nach dem EU-US Data Privacy Framework zertifiziert; eine Übermittlung in die USA stützt sich darauf (Art. 45 DSGVO) sowie auf Standardvertragsklauseln.",
       ] },
       { h: "Speicherung auf deinem Gerät", p: ["Schriftarten werden von Cartly selbst ausgeliefert, nicht von Google. Cartly setzt keine Tracking-Cookies. Im Browser-Speicher liegen nur Daten, die für die Funktion nötig sind:", ...storage] },
       { h: "Speicherdauer", p: [
@@ -111,8 +112,9 @@ function privacy(l) {
       ] },
       { h: "Services we use", p: [
         `Firebase Authentication and Cloud Firestore (Google Ireland Ltd., Gordon House, Barrow Street, Dublin 4, Ireland): sign-in and storing lists. The database is in the ${o.firestoreRegion} region. The Firebase program code is loaded from Google's servers (www.gstatic.com), and so is your Google profile picture; both send your IP address to Google.`,
+        "Cloudflare Workers (Cloudflare, Inc., USA): when you add a link without a name, a small service on Cloudflare fetches that page's title. This sends the link and your IP address to Cloudflare; nothing is stored.",
         "GitHub Pages (GitHub B.V., Netherlands, a subsidiary of GitHub Inc., USA): hosting the website. When you visit, GitHub processes technically necessary data such as your IP address.",
-        "Google and GitHub are certified under the EU-US Data Privacy Framework; transfers to the USA rely on it (Art. 45 GDPR) and on standard contractual clauses.",
+        "Google, GitHub and Cloudflare are certified under the EU-US Data Privacy Framework; transfers to the USA rely on it (Art. 45 GDPR) and on standard contractual clauses.",
       ] },
       { h: "Storage on your device", p: ["Fonts are served by Cartly itself, not by Google. Cartly sets no tracking cookies. Browser storage only holds what the app needs to work:", ...storage] },
       { h: "How long we keep data", p: [

@@ -38,6 +38,10 @@ Shared grocery lists, built as a sibling of MoneTrip (diemmarkus/monetrip) with 
 
 1. `git pull` first. 2. Change; strings in both languages. 3. `python3 tools/bump-version.py`. 4. `node --check --input-type=module < app.js`, `node tools/test/smoke.js`, `GUEST=1 node tools/test/smoke.js`. 5. Commit, push to `main`. 6. If `firestore.rules` changed, give Markus the full block to paste.
 
+## Icons
+
+Icon files are referenced with a fixed `?v=N` (manifest, index.html) and the service worker cache name is `cartly-vN`. After changing any icon, raise both, or phones keep the old icon. Installed Android apps refresh their home-screen icon only when Chrome re-checks the manifest (can take a day) — reinstall to see it at once.
+
 ## Taste
 
 Same as MoneTrip: mobile first, dense but tappable, few toasts, icons over text where obvious. Logo: market bag with leaf, violet `#5B21B6` (cartly-icon.svg, cartly-mark.svg uses currentColor, cartly-maskable.svg; source files and generator in the project files `cartly-logo/`). Wordmark lowercase "cartly", Plus Jakarta Sans 800, -0.03em. Accent `#5B21B6` light / `#7c3aed` dark, white ink.

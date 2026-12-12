@@ -9,7 +9,7 @@
 // - Fonts, icons and the Firebase SDK (fixed version in its URL) also come from the
 //   cache. Data requests (Firestore, sign-in) are never touched here.
 
-const CACHE = "cartly-v1";
+const CACHE = "cartly-v2"; // a new name drops every old cached file (e.g. after an icon change)
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.add("./")).catch(() => {}).then(() => self.skipWaiting()));
