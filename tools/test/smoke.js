@@ -152,6 +152,23 @@ fs.mkdirSync(OUT, { recursive: true });
     ok("list photo saved small (square JPEG under 90 KB)", ph.startsWith("data:image/jpeg") && ph.length < 90000 && await p.$(".list-head-pic img") !== null);
     await shot("list-photo");
 
+    // Own categories: type one while adding (remembered), and a typed built-in name maps to that aisle
+    await p.click(".tab--add"); await p.waitForTimeout(300);
+    await p.fill("#qadd", "Shampoo"); await p.waitForTimeout(50);
+    await p.click("#addpreview .cat-chip"); await p.waitForTimeout(200);
+    await p.fill("#acat", "Drogerie Müller"); await p.click(".cat-pick button"); await p.waitForTimeout(150);
+    ok("typed category shows in the preview", (await p.textContent("#addpreview .cat-chip")) === "Drogerie Müller");
+    await shot("category");
+    await p.keyboard.press("Enter"); await p.waitForTimeout(400); await p.click(".sheet-head .x"); await p.waitForTimeout(300);
+    const sh = await p.evaluate(() => [...window.__store].find(([k, v]) => k.startsWith("lists/l1/items/") && v.name === "Shampoo")?.[1]);
+    ok("item saved with your category, remembered on the phone, shown as a heading", sh?.cat === "Drogerie Müller" && (await p.evaluate(() => JSON.parse(localStorage.getItem("ct-cats")).shampoo)) === "Drogerie Müller" && /Drogerie Müller/.test(await p.textContent(".items")));
+    const rs = await p.$(".items .item-fg >> text=Shampoo"); const bs = await rs.boundingBox();
+    await p.mouse.move(bs.x + 20, bs.y + bs.height / 2); await p.mouse.down();
+    for (let i = 1; i <= 10; i++) await p.mouse.move(bs.x + 20 + i * 20, bs.y + bs.height / 2);
+    await p.mouse.up(); await p.waitForTimeout(400);
+    await p.fill("#ecat", "personal care"); await p.click(".sheet.edit button[type=submit]"); await p.waitForTimeout(400);
+    ok("typing a built-in category name (any language) maps to that aisle", (await p.evaluate(() => [...window.__store].find(([k, v]) => k.startsWith("lists/l1/items/") && v.name === "Shampoo")[1].cat)) === "care");
+
     // Language switch
     await p.click("#acctbtn"); await p.click(".menu-item[lang=de]"); await p.waitForTimeout(200);
     ok("language switches to German", /Obst & Gemüse/.test(await p.textContent(".items")));

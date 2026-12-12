@@ -3,10 +3,10 @@ import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signI
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, query, where, onSnapshot, getDoc, setDoc as fsSet, updateDoc as fsUpdate, deleteDoc as fsDelete, arrayUnion, deleteField }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=23";
-import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=23";
-import { t as tr, lang, setLang, locale } from "./i18n.js?v=23";
-import { legalDoc } from "./legal.js?v=23";
+import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=25";
+import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=25";
+import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=25";
+import { legalDoc } from "./legal.js?v=25";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -359,7 +359,30 @@ function iconPicker(current, onPick) {
   return h("div", { class: "icon-picker" }, h("div", { class: "icon-grid" }, grid), own);
 }
 
-async function addItem(text, pickedIcon) {
+/* ---------- categories: built-in aisles plus your own ----------
+   A category is either a built-in aisle key ("dairy") or a name you typed ("Drogerie Müller").
+   Typed names that match a built-in aisle in either language map to it. Picked categories are
+   remembered like emojis: on the list (recents) and on this phone (ct-cats). */
+const CATS_KEY = "ct-cats";
+const catLabel = c => CATS.includes(c) ? tr("cat." + c) : (c || tr("cat.other"));
+const catFromInput = v => { v = String(v || "").trim().replace(/\s+/g, " ").slice(0, 30); return v ? (catKeyFor(v) || v) : ""; };
+const myCats = () => { try { return JSON.parse(localStorage.getItem(CATS_KEY)) || {}; } catch { return {}; } };
+function rememberMyCat(name, cat) {
+  const k = itemKey(name); if (!k || !cat) return;
+  const m = myCats(); if (cat === guess(name).cat) delete m[k]; else m[k] = cat;
+  const keys = Object.keys(m); if (keys.length > 300) delete m[keys[0]];
+  try { localStorage.setItem(CATS_KEY, JSON.stringify(m)); } catch {}
+}
+const catFor = (name, r) => r?.cat || myCats()[itemKey(name)] || guess(name).cat;
+// Your own categories in use on this list (items + remembered), for the suggestions.
+const customCats = () => [...new Set([...cur.items.map(i => i.cat), ...Object.values(cur.list?.recents || {}).map(r => r.cat), ...Object.values(myCats())]
+  .filter(c => c && !CATS.includes(c)))].sort((a, b) => a.localeCompare(b, locale()));
+function catField(id, value) {
+  const dl = h("datalist", { id: id + "-opts" }, [...CATS.map(c => tr("cat." + c)), ...customCats()].map(v => h("option", { value: v })));
+  return [h("input", { id, name: id, value: value ? catLabel(value) : "", list: id + "-opts", maxlength: 30, placeholder: tr("cat.typePh"), autocomplete: "off" }), dl];
+}
+
+async function addItem(text, pickedIcon, pickedCat) {
   const { name, qty, link: typedLink, fromLink } = parseEntry(text); if (!name) return;
   const k = itemKey(name), dup = onList(k);
   if (dup) { // already on the list: update amount / link instead of a second row
@@ -368,8 +391,9 @@ async function addItem(text, pickedIcon) {
     ui.justAdded = [...(ui.justAdded || []), tr("item.alreadyShort", { name: dup.name })]; render(); return;
   }
   const r = recentFor(name), g = guess(name);
-  const item = { name: name.charAt(0).toLocaleUpperCase(locale()) + name.slice(1), qty, cat: r?.cat || g.cat, icon: pickedIcon || iconFor(name, r), done: false, at: Date.now(), by: me.uid };
+  const item = { name: name.charAt(0).toLocaleUpperCase(locale()) + name.slice(1), qty, cat: pickedCat || catFor(name, r), icon: pickedIcon || iconFor(name, r), done: false, at: Date.now(), by: me.uid };
   if (pickedIcon) rememberMyIcon(name, pickedIcon);
+  if (pickedCat) rememberMyCat(name, pickedCat);
   const link = typedLink || safeLink(r?.link); if (link) item.link = link; // a remembered link comes back with the item
   if (r?.name && itemKey(r.name) === k) item.name = r.name; // keep the spelling the list already uses
   const id = rid(16), l = cur.list;
@@ -408,7 +432,8 @@ async function clearCart() {
 }
 async function saveEdit(i, f) {
   const name = f.ename.value.trim(); if (!name) return;
-  const item = { name, qty: f.eqty.value.trim(), cat: f.ecat.value, icon: f.dataset.icon || i.icon, link: safeLink(f.elink.value) };
+  const item = { name, qty: f.eqty.value.trim(), cat: catFromInput(f.ecat.value) || i.cat || "other", icon: f.dataset.icon || i.icon, link: safeLink(f.elink.value) };
+  if (item.cat !== i.cat) rememberMyCat(name, item.cat);
   if (item.icon !== i.icon) rememberMyIcon(name, item.icon);
   ui.edit = null; ui.editIcon = null; render();
   await updateDoc(doc(db, "lists", cur.id, "items", i.id), item);
@@ -664,17 +689,20 @@ function addSheet(l) {
       pv.replaceChildren(...(m.name ? [h("button", { type: "button", class: "item-ico ico-btn" + (ui.addPicker ? " on" : ""), "aria-label": tr("icon.change"), title: tr("icon.change"), "aria-expanded": String(!!ui.addPicker),
           onpointerdown: e => e.preventDefault(), onclick: () => { ui.addPicker = !ui.addPicker; render(); } }, ico), h("span", { class: "grow", text: m.name }), m.qty ? h("span", { class: "qty num", text: m.qty }) : null,
         m.link ? h("span", { class: "muted small link-host", text: "🔗 " + linkHost(m.link) }) : null,
-        h("span", { class: "muted small", text: tr("cat." + (r?.cat || g.cat)) })] : [h("span", { class: "muted small", text: tr("add.hint") })]).filter(Boolean)); }
+        h("button", { type: "button", class: "cat-chip" + (ui.addCatOpen ? " on" : ""), title: tr("cat.change"), "aria-label": tr("cat.change"), onpointerdown: e => e.preventDefault(),
+          onclick: () => { ui.addCatOpen = !ui.addCatOpen; render(); if (ui.addCatOpen) setTimeout(() => $("#acat")?.focus(), 0); } }, catLabel(ui.addCat || catFor(m.name, r)))] : [h("span", { class: "muted small", text: tr("add.hint") })]).filter(Boolean)); }
   };
   input.addEventListener("input", input._sync);
-  const close = () => { ui.adding = false; ui.justAdded = []; ui.addIcon = null; ui.addPicker = false; render(); };
-  const form = h("form", { class: "panel sheet add", onsubmit: e => { e.preventDefault(); const v = input.value.trim(); if (!v) return; const ic = ui.addIcon; input.value = ""; ui.addIcon = null; ui.addPicker = false; addItem(v, ic); input._sync(); input.focus(); } },
+  const close = () => { ui.adding = false; ui.justAdded = []; ui.addIcon = null; ui.addPicker = false; ui.addCat = null; ui.addCatOpen = false; render(); };
+  const form = h("form", { class: "panel sheet add", onsubmit: e => { e.preventDefault(); const v = input.value.trim(); if (!v) return; const ic = ui.addIcon, ct = ui.addCat; input.value = ""; ui.addIcon = null; ui.addPicker = false; ui.addCat = null; ui.addCatOpen = false; addItem(v, ic, ct); input._sync(); input.focus(); } },
     h("div", { class: "sheet-head" },
       h("button", { type: "button", class: "ghost x", "aria-label": tr("close"), onclick: close }, "✕"),
       h("h2", { class: "grow", text: tr("add.title") }),
       h("button", { class: "primary", type: "submit" }, tr("add"))),
     input,
     h("div", { id: "addpreview", class: "preview" }),
+    ui.addCatOpen ? h("div", { class: "cat-pick" }, h("label", {}, tr("edit.aisle"), ...catField("acat", ui.addCat || (() => { const m = parseEntry($("#qadd")?.value || ""); return m.name ? catFor(m.name, recentFor(m.name)) : ""; })())),
+      h("button", { type: "button", class: "primary", onclick: () => { const v = catFromInput($("#acat")?.value); if (v) ui.addCat = v; ui.addCatOpen = false; render(); $("#qadd")?.focus(); } }, "OK")) : null,
     ui.addPicker ? iconPicker(ui.addIcon || (() => { const m = parseEntry($("#qadd")?.value || ""); return m.name ? iconFor(m.name, recentFor(m.name)) : ""; })(), ic => { ui.addIcon = ic; ui.addPicker = false; render(); $("#qadd")?.focus(); }) : null,
     ui.justAdded?.length ? h("p", { class: "muted small just" }, tr("add.just") + " ", ui.justAdded.slice(-6).join(", ")) : null,
     sugBox);
@@ -695,8 +723,7 @@ function editSheet(i) {
       h("label", { class: "grow" }, tr("edit.name"), h("input", { id: "ename", name: "ename", value: i.name, required: true, maxlength: 60 })),
       h("label", { style: "flex:0 1 110px" }, tr("edit.qty"), h("input", { id: "eqty", name: "eqty", value: i.qty || "", maxlength: 16, placeholder: "2" }))),
     h("label", {}, tr("edit.link"), h("input", { id: "elink", name: "elink", type: "url", inputmode: "url", value: i.link || "", placeholder: "https://…", maxlength: 500, autocomplete: "off" })),
-    h("label", {}, tr("edit.aisle"), h("select", { id: "ecat", name: "ecat" },
-      CATS.map(c => h("option", { value: c, selected: c === i.cat }, tr("cat." + c))))),
+    h("label", {}, tr("edit.aisle"), ...catField("ecat", i.cat)),
     h("div", {}, h("span", { class: "lbl", text: tr("edit.icon") }), pick));
   return h("div", { class: "sheet-wrap", onclick: e => { if (e.target === e.currentTarget) { ui.edit = null; ui.editIcon = null; render(); } } }, f);
 }
@@ -709,7 +736,9 @@ function listView() {
   // Where rows sit on screen (ticked rows linger in place for a moment, see toggleDone).
   const open = cur.items.filter(i => !sitsInCart(i)), done = cur.items.filter(sitsInCart).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
   // Group open items by aisle, in shopping order; inside an aisle, oldest first (the order they were added).
-  const groups = CATS.map(c => [c, open.filter(i => (CATS.includes(i.cat) ? i.cat : "other") === c).sort((a, b) => (a.at || 0) - (b.at || 0))]).filter(([, g]) => g.length);
+  // Built-in aisles in shopping order, your own categories (A–Z) just before "Other".
+  const order = [...CATS.filter(c => c !== "other"), ...[...new Set(open.map(i => i.cat).filter(c => c && !CATS.includes(c)))].sort((a, b) => a.localeCompare(b, locale())), "other"];
+  const groups = order.map(c => [c, open.filter(i => (i.cat || "other") === c).sort((a, b) => (a.at || 0) - (b.at || 0))]).filter(([, g]) => g.length);
   const share = async () => {
     const url = inviteLink(l.code), text = tr("invite.text", { name: l.name });
     if (navigator.share) { try { await navigator.share({ title: "Cartly", text, url }); } catch {} }
@@ -740,7 +769,7 @@ function listView() {
         // Counted over the whole list (cart included), so ticking items never flips the layout.
         : cur.items.length <= GROUP_MIN ? h("div", { class: "aisle flat" }, open.slice().sort((a, b) => (a.at || 0) - (b.at || 0)).map(i => itemRow(i, l)))
         : groups.map(([c, g]) => h("div", { class: "aisle" },
-            h("h3", {}, tr("cat." + c), h("span", { class: "count", text: " " + g.length })),
+            h("h3", {}, catLabel(c), h("span", { class: "count", text: " " + g.length })),
             g.map(i => itemRow(i, l))))),
     done.length ? h("section", { class: "panel cart" },
       h("div", { class: "cart-head" },
