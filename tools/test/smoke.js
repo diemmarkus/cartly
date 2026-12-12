@@ -162,7 +162,8 @@ fs.mkdirSync(OUT, { recursive: true });
 
     // The title opens the list settings (same as ⋯); tapping it again closes them
     await p.click(".list-title"); await p.waitForTimeout(200);
-    ok("title opens list settings", await p.$("#settings") !== null);
+    ok("title opens list settings right under the title", await p.evaluate(() => { const s = document.getElementById("settings"), i = document.getElementById("items"); return !!s && !!(s.compareDocumentPosition(i) & Node.DOCUMENT_POSITION_FOLLOWING); }));
+    await shot("settings-top");
     await p.click(".list-title"); await p.waitForTimeout(200);
     ok("title tap again closes them", await p.$("#settings") === null);
 

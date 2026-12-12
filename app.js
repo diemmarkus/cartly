@@ -3,10 +3,10 @@ import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signI
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, query, where, onSnapshot, getDoc, setDoc as fsSet, updateDoc as fsUpdate, deleteDoc as fsDelete, arrayUnion, deleteField }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=30";
-import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=30";
-import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=30";
-import { legalDoc } from "./legal.js?v=30";
+import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=31";
+import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=31";
+import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=31";
+import { legalDoc } from "./legal.js?v=31";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -245,7 +245,7 @@ async function removeListPhoto(l) {
   await updateDoc(doc(db, "lists", l.id), { photo: deleteField() }).catch(() => toast(tr("photo.failed")));
 }
 // The list's picture: its photo, or the cart on a soft tile.
-// The list title opens the same settings panel as the ⋯ button, and scrolls to it (it sits below the list).
+// The list title and the ⋯ button open the settings panel right under the title, and scroll it into view.
 function openSettings() {
   ui.settings = !ui.settings; render();
   if (ui.settings) document.getElementById("settings")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -819,6 +819,7 @@ function listView() {
   const head = h("button", { class: "list-head-pic", "aria-label": l.photo ? tr("photo.change") : tr("photo.add"), title: l.photo ? tr("photo.change") : tr("photo.add"), onclick: () => pickListPhoto(l) },
     listAvatar(l, "head-pic"), l.photo ? null : iconEl("camera", "cam", 12, 2.2));
   return [brand(null, l.name, { logo: head, onTitle: () => openSettings(), titleHint: tr("list.settings") }),
+    settings,
     h("section", { class: "panel items", id: "items" },
       !cur.loaded && !cur.items.length ? h("p", { class: "muted", text: tr("loading") })
         : !open.length ? h("div", { class: "empty" + (done.length ? "" : " tappable"), role: done.length ? null : "button", tabindex: done.length ? null : "0",
@@ -843,7 +844,6 @@ function listView() {
       h("button", { class: "ghost code num", title: tr("invite.copyCode"), onclick: copyCode }, l.code),
       svgBtn({ class: "ghost icon-btn", "aria-label": tr("invite.share"), title: tr("invite.share"), onclick: share }, navigator.share ? ICON_SHARE : ICON_COPY),
       h("button", { class: "ghost icon-btn", "aria-label": tr("list.settings"), title: tr("list.settings"), "aria-expanded": String(!!ui.settings), onclick: openSettings }, iconEl("more", "", 22))),
-    settings,
     ui.adding ? addSheet(l) : null,
     editing ? editSheet(editing) : null];
 }
