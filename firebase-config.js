@@ -8,3 +8,6 @@ export const firebaseConfig = {
   messagingSenderId: "320270159589",
   appId: "1:320270159589:web:282d50aebc51cc274e8e0c"
 };
+
+// Page-title lookup for pasted links (tools/title-worker). Empty = off: names then come from the link address.
+export const TITLE_API = "";

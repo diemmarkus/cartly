@@ -19,7 +19,13 @@ fs.mkdirSync(OUT, { recursive: true });
   await p.route("http://ct.local/**", r => {
     const rel = new URL(r.request().url()).pathname.replace(/^\//, "") || "index.html";
     if (rel === "sw.js") return r.fulfill({ status: 404, body: "" });
+    // Turn on the page-title lookup against a fake title fetcher.
+    if (rel === "firebase-config.js") return r.fulfill({ contentType: "text/javascript", body: fs.readFileSync(path.join(ROOT, rel), "utf8").replace('TITLE_API = ""', 'TITLE_API = "http://title.local"') });
     r.fulfill({ path: path.join(ROOT, rel) });
+  });
+  await p.route("http://title.local/**", r => {
+    const u = new URL(r.request().url()).searchParams.get("url");
+    r.fulfill({ json: { title: u.includes("billa") ? "Clever Vollmilch 3,5% 1l | BILLA Online Shop" : "" }, headers: { "Access-Control-Allow-Origin": "*" } });
   });
   const ok = (name, cond) => { console.log((cond ? "ok   " : "FAIL ") + name); if (!cond) process.exitCode = 1; };
   const shot = n => p.screenshot({ path: path.join(OUT, n + ".png") });
@@ -83,9 +89,9 @@ fs.mkdirSync(OUT, { recursive: true });
     await p.fill("#qadd", "https://www.billa.at/produkte/clever-milch-3-5-1l/00-123456"); await p.keyboard.press("Enter"); await p.waitForTimeout(400);
     await p.click(".sheet-head .x"); await p.waitForTimeout(300);
     const items = await p.evaluate(() => [...window.__store].filter(([k]) => k.startsWith("lists/l1/items/")).map(([, v]) => v));
-    const kf = items.find(v => v.name === "Kaffeefilter"), lo = items.find(v => /^Clever milch/.test(v.name));
+    const kf = items.find(v => v.name === "Kaffeefilter"), lo = items.find(v => v.link?.includes("billa.at"));
     ok("item with name and link keeps both", kf && kf.link === "https://shop.example/filter-4");
-    ok("link alone gets a name from the page address", lo && lo.link.includes("billa.at") && lo.cat === "dairy");
+    ok("link alone gets the page title as its name", lo && lo.name === "Clever Vollmilch 3,5% 1l" && lo.cat === "dairy");
     await shot("links");
     const popup = p.context().waitForEvent("page", { timeout: 2000 }).catch(() => null);
     await p.click(".item-fg:has-text('Kaffeefilter') .item-link"); const pg = await popup; await p.waitForTimeout(300);

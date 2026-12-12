@@ -30,6 +30,7 @@ Shared grocery lists, built as a sibling of MoneTrip (diemmarkus/monetrip) with 
 - Adding: floating `#fab` opens the add sheet (✕ · title · Add). Sheet stays open after each item; Enter adds. Duplicate open items are not added twice (amount updated). Each add bumps `recents` on the list (shared suggestions; hand-picked aisle/icon stick).
 - Links: a URL typed or pasted in the add sheet is stored as `item.link` (`splitLink`, `safeLink` http(s) only; a link alone is named by `nameFromLink`). Remembered in `recents`, editable in the edit sheet, opened by the 🔗 on the row (doesn't tick).
 - Share target (Android, installed app): manifest `share_target` GET → `?share_title/share_text/share_url`; `readShare()` keeps it in sessionStorage across sign-in, `shareView()` asks which list. iOS Safari has no share target support.
+- Page titles: a link added without a name is renamed to the page title via `TITLE_API` (firebase-config.js; empty = off), served by `tools/title-worker/worker.js` on Cloudflare.
 - Items grouped by aisle; tap ticks (moves to "In the cart"), Clear deletes ticked items with Undo. Swipe left delete (Undo), right edit.
 - `openCount` on the list doc is kept in sync while a list is open, for the home screen pill.
 

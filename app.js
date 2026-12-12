@@ -3,10 +3,10 @@ import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signI
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, query, where, onSnapshot, getDoc, setDoc as fsSet, updateDoc as fsUpdate, deleteDoc as fsDelete, arrayUnion, deleteField }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig } from "./firebase-config.js?v=7";
-import { CATS, CAT_ICON, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=7";
-import { t as tr, lang, setLang, locale } from "./i18n.js?v=7";
-import { legalDoc } from "./legal.js?v=7";
+import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=8";
+import { CATS, CAT_ICON, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=8";
+import { t as tr, lang, setLang, locale } from "./i18n.js?v=8";
+import { legalDoc } from "./legal.js?v=8";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -193,10 +193,34 @@ function rememberUpd(item, bump = true) {
 function parseEntry(text) {
   const { text: rest, link } = splitLink(text);
   const { name, qty } = parseQuick(rest || (link ? nameFromLink(link) : ""));
-  return { name, qty, link };
+  return { name, qty, link, fromLink: !rest && !!link };
+}
+/* ---------- page titles for links ----------
+   A link pasted without a name first gets a name from its address; then we ask the title fetcher
+   (TITLE_API, see tools/title-worker) for the page's real title and rename the item, unless someone
+   changed the name in the meantime. Shop names after " | " or " – " are dropped. */
+const titleCache = new Map();
+async function fetchTitle(link) {
+  if (!TITLE_API || !link) return "";
+  if (titleCache.has(link)) return titleCache.get(link);
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 6000);
+  try {
+    const r = await fetch(TITLE_API.replace(/\/$/, "") + "/?url=" + encodeURIComponent(link), { signal: ctl.signal });
+    const t = r.ok ? cleanTitle((await r.json()).title) : ""; titleCache.set(link, t); return t;
+  } catch { return ""; } finally { clearTimeout(timer); }
+}
+const cleanTitle = t => String(t || "").split(/\s+[|–—·]\s+|\s+-\s+|\s+:\s+(?=[^:]*$)/)[0].replace(/\s+/g, " ").trim().slice(0, 60);
+async function renameFromTitle(listId, id, autoName, link) {
+  const title = await fetchTitle(link); if (!title || title === autoName) return;
+  const now = cur.id === listId ? cur.items.find(i => i.id === id) : null;
+  if (cur.id === listId && (!now || now.name !== autoName)) return; // deleted or renamed meanwhile
+  const g = guess(title), upd = { name: title };
+  if (now && now.cat === "other") { upd.cat = g.cat; upd.icon = g.icon; }
+  if (now) { cur.items = cur.items.map(i => i.id === id ? { ...i, ...upd } : i); render(); }
+  await updateDoc(doc(db, "lists", listId, "items", id), upd).catch(() => {});
 }
 async function addItem(text) {
-  const { name, qty, link: typedLink } = parseEntry(text); if (!name) return;
+  const { name, qty, link: typedLink, fromLink } = parseEntry(text); if (!name) return;
   const k = itemKey(name), dup = onList(k);
   if (dup) { // already on the list: update amount / link instead of a second row
     const upd = {}; if (qty && qty !== dup.qty) upd.qty = qty; if (typedLink && typedLink !== dup.link) upd.link = typedLink;
@@ -209,6 +233,7 @@ async function addItem(text) {
   if (r?.name && itemKey(r.name) === k) item.name = r.name; // keep the spelling the list already uses
   const id = rid(16), l = cur.list;
   cur.items = [...cur.items, { id, ...item }]; ui.justAdded = [...(ui.justAdded || []), (item.icon ? item.icon + " " : "") + item.name]; render(); // show at once; the snapshot confirms
+  if (fromLink && item.link) renameFromTitle(l.id, id, item.name, item.link); // the real page title, when it arrives
   await setDoc(doc(db, "lists", l.id, "items", id), item);
   await updateDoc(doc(db, "lists", l.id), { ...rememberUpd(item), touchedAt: Date.now() }).catch(() => {});
 }
@@ -587,7 +612,7 @@ function shareEntry(raw) {
   const fromText = splitLink(raw.text), link = safeLink(raw.url) || fromText.link;
   const title = (raw.title || "").split(/\s+[|–—·]\s+|\s+-\s+/)[0].trim();
   const name = (title || fromText.text || (link ? nameFromLink(link) : "")).slice(0, 60);
-  return { name, link };
+  return { name, link, fromLink: !title && !fromText.text };
 }
 function clearShare() { ui.share = null; try { sessionStorage.removeItem(SHARE_KEY); } catch {} }
 async function addSharedTo(listId) {
@@ -599,6 +624,11 @@ async function addSharedTo(listId) {
 }
 function shareView() {
   const s = ui.share;
+  // Shared without a usable title: ask the title fetcher once, and fill the name if it wasn't edited.
+  if (s.link && s.fromLink && !s.asked) {
+    s.asked = true;
+    fetchTitle(s.link).then(t => { const el = $("#sname"); if (t && ui.share === s && el && el.value === s.name) { s.name = el.value = t; } });
+  }
   return [brand(() => { clearShare(); render(); }, tr("share.title")),
     h("section", { class: "panel" },
       h("label", {}, tr("edit.name"), h("input", { id: "sname", value: s.name, maxlength: 60, placeholder: tr("add.ph") })),
