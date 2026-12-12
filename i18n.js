@@ -57,7 +57,7 @@ const DICT = {
     "add.often": "Often bought", "add.matches": "Bought before", "add.just": "Added:",
     "item.alreadyShort": "{name} (already on the list)",
     "item.deleted": "{name} removed", "item.openLink": "Open link ({host})",
-    "edit.title": "Edit item", "edit.name": "Item", "edit.qty": "Amount", "edit.link": "Link (optional)", "edit.aisle": "Category", "cat.typePh": "Pick or type a category", "cat.change": "Change category", "edit.icon": "Emoji", "icon.change": "Change emoji", "icon.typeOwn": "Or type any emoji ⌨️",
+    "qty.less": "One less", "qty.more": "One more", "edit.title": "Edit item", "edit.name": "Item", "edit.qty": "Amount", "edit.link": "Link (optional)", "edit.aisle": "Category", "cat.typePh": "Pick or type a category", "cat.change": "Change category", "edit.icon": "Emoji", "icon.change": "Change emoji", "icon.typeOwn": "Or type any emoji ⌨️",
     "cart.title": { one: "In the cart · 1", other: "In the cart · {n}" }, "cart.clear": "Clear",
     "cart.cleared": { one: "1 item cleared", other: "{n} items cleared" },
 
@@ -127,7 +127,7 @@ const DICT = {
     "add.often": "Oft gekauft", "add.matches": "Schon mal gekauft", "add.just": "Hinzugefügt:",
     "item.alreadyShort": "{name} (steht schon drauf)",
     "item.deleted": "{name} entfernt", "item.openLink": "Link öffnen ({host})",
-    "edit.title": "Eintrag bearbeiten", "edit.name": "Artikel", "edit.qty": "Menge", "edit.link": "Link (optional)", "edit.aisle": "Kategorie", "cat.typePh": "Kategorie wählen oder eintippen", "cat.change": "Kategorie ändern", "edit.icon": "Emoji", "icon.change": "Emoji ändern", "icon.typeOwn": "Oder ein beliebiges Emoji tippen ⌨️",
+    "qty.less": "Eins weniger", "qty.more": "Eins mehr", "edit.title": "Eintrag bearbeiten", "edit.name": "Artikel", "edit.qty": "Menge", "edit.link": "Link (optional)", "edit.aisle": "Kategorie", "cat.typePh": "Kategorie wählen oder eintippen", "cat.change": "Kategorie ändern", "edit.icon": "Emoji", "icon.change": "Emoji ändern", "icon.typeOwn": "Oder ein beliebiges Emoji tippen ⌨️",
     "cart.title": { one: "Im Wagerl · 1", other: "Im Wagerl · {n}" }, "cart.clear": "Leeren",
     "cart.cleared": { one: "1 Eintrag entfernt", other: "{n} Einträge entfernt" },
 

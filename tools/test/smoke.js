@@ -69,6 +69,22 @@ fs.mkdirSync(OUT, { recursive: true });
     ok("new items are on the list", ["Milch", "Hafermilch", "Kaffee"].every(n => names.some(x => x.startsWith(n))));
     const milk = await p.evaluate(() => [...window.__store].find(([k, v]) => k.startsWith("lists/l1/items/") && v.name === "Milch")?.[1]);
     ok("amount and aisle parsed (2 Milch → qty 2, dairy, 🥛)", milk && milk.qty === "2" && milk.cat === "dairy" && milk.icon === "🥛");
+    // − / + beside a plain count above 1; tapping them never ticks the item
+    const milkQ = () => p.evaluate(() => [...window.__store].find(([k, v]) => k.startsWith("lists/l1/items/") && v.name === "Milch")[1]);
+    const milkRow = p.locator(".items .swipe", { hasText: "Milch" }).filter({ hasNotText: "Hafer" });
+    await milkRow.locator(".qty-step").nth(1).click(); await p.waitForTimeout(200);
+    ok("+ raises the count without ticking", (await milkQ()).qty === "3" && !(await milkQ()).done);
+    await milkRow.locator(".qty-step").nth(0).click(); await p.waitForTimeout(150);
+    await milkRow.locator(".qty-step").nth(0).click(); await p.waitForTimeout(200);
+    ok("− down to 1 clears the amount and hides the buttons", (await milkQ()).qty === "" && !(await milkQ()).done && await milkRow.locator(".qty-step").count() === 0);
+
+    // Long press opens the edit sheet, without ticking the item, and the sheet stays open after lifting
+    const kb = await p.locator(".items .swipe", { hasText: "Kaffee" }).locator(".item-name").boundingBox();
+    await p.mouse.move(kb.x + 10, kb.y + kb.height / 2); await p.mouse.down(); await p.waitForTimeout(650); await p.mouse.up(); await p.waitForTimeout(300);
+    const kaffee = await p.evaluate(() => [...window.__store].find(([k, v]) => k.startsWith("lists/l1/items/") && v.name === "Kaffee")[1]);
+    ok("long press opens edit (item not ticked)", (await p.inputValue("#ename").catch(() => "")) === "Kaffee" && !kaffee.done);
+    await p.click(".sheet.edit .x"); await p.waitForTimeout(300);
+
     const l1 = await p.evaluate(() => window.__store.get("lists/l1"));
     ok("suggestion counts remembered", l1.recents.milch.n === 6 && l1.recents.hafermilch?.n === 1 && l1.openCount === 5);
 
@@ -144,9 +160,15 @@ fs.mkdirSync(OUT, { recursive: true });
     await p.click(".sheet.edit button[type=submit]"); await p.waitForTimeout(400);
     ok("typed emoji saved and remembered", (await p.evaluate(() => [...window.__store].find(([k, v]) => k.startsWith("lists/l1/items/") && v.name === "Kaffee")[1].icon)) === "🦄" && (await p.evaluate(() => JSON.parse(localStorage.getItem("ct-icons")).kaffee)) === "🦄");
 
-    // List photo: tap the title, pick a picture → small square JPEG on the list, shown in the header and on the Lists tab
+    // The title opens the list settings (same as ⋯); tapping it again closes them
+    await p.click(".list-title"); await p.waitForTimeout(200);
+    ok("title opens list settings", await p.$("#settings") !== null);
+    await p.click(".list-title"); await p.waitForTimeout(200);
+    ok("title tap again closes them", await p.$("#settings") === null);
+
+    // List photo: tap the picture, pick a picture → small square JPEG on the list, shown in the header and on the Lists tab
     const chooser = p.waitForEvent("filechooser", { timeout: 3000 });
-    await p.click(".list-title"); const fc = await chooser;
+    await p.click(".list-head-pic"); const fc = await chooser;
     await fc.setFiles(path.join(ROOT, "og-image.png")); await p.waitForTimeout(800);
     const ph = await p.evaluate(() => window.__store.get("lists/l1").photo || "");
     ok("list photo saved small (square JPEG under 90 KB)", ph.startsWith("data:image/jpeg") && ph.length < 90000 && await p.$(".list-head-pic img") !== null);

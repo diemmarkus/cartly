@@ -73,7 +73,10 @@ button.ghost.lang{font-family:var(--mono);font-size:12px;letter-spacing:.06em;pa
 .list-row{display:flex;align-items:center;gap:12px;text-align:left;border:none;border-top:1px solid var(--line);border-radius:0;background:none;padding:12px 2px;font-weight:400}
 .list-row:first-child{border-top:none}
 .list-row b{font-weight:600;font-size:16px}
-.list-ico{font-size:22px;width:40px;height:40px;border-radius:10px;background:var(--accent-soft);display:grid;place-items:center;flex:none}
+.list-ico{font-size:30px;width:60px;height:60px;border-radius:15px;background:var(--accent-soft);display:grid;place-items:center;flex:none}
+.list-row{gap:14px}
+.list-row .pav{width:30px;height:30px;font-size:12px}
+.list-row .pstack .pav+.pav{margin-left:-8px}
 .pill{font:600 13px/1 var(--mono);padding:5px 9px;border-radius:99px;background:var(--accent);color:var(--accent-ink)}
 .chev{color:var(--muted);font-size:22px;line-height:1}
 
@@ -93,7 +96,7 @@ button.ghost.lang{font-family:var(--mono);font-size:12px;letter-spacing:.06em;pa
 /* Item rows: tap = tick off, swipe left = delete, swipe right = edit */
 .swipe{position:relative;overflow:hidden;border-top:1px solid var(--line)}
 .aisle h3 + .swipe,.cart-head + .swipe{border-top:none}
-.item-fg{display:flex;align-items:center;gap:10px;padding:9px 2px;min-height:50px;background:var(--surface);position:relative;z-index:1;touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.item-fg{display:flex;align-items:center;gap:10px;padding:9px 2px;min-height:50px;background:var(--surface);position:relative;z-index:1;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .tick{width:24px;height:24px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;flex:none;color:transparent}
 .item-ico{font-size:22px;width:28px;text-align:center;flex:none}
 .item-name{font-size:16px;overflow-wrap:anywhere}
@@ -282,3 +285,10 @@ html{scrollbar-gutter:stable}
 .caret{transition:transform .15s ease}
 .blank{color:var(--accent-text)}
 .list-head-pic .cam{font-size:0;background:var(--accent);color:#fff;border:2px solid var(--bg);box-shadow:none;width:22px;height:22px;right:-6px;bottom:-6px}
+/* long press: a gentle press-in while holding */
+@media (prefers-reduced-motion:no-preference){.swipe.holding .item-fg{transition:background .45s ease .1s;background:color-mix(in srgb,var(--accent) 8%,var(--surface))}}
+/* − count + on items with a plain count above 1 */
+.qty-box{display:flex;align-items:center;gap:2px;flex:none}
+.qty-step{width:34px;height:34px;min-height:0;padding:0;border-radius:50%;display:grid;place-items:center;color:var(--accent-text)}
+.qty-step:active{background:var(--accent-soft)}
+.qty-box .qty{min-width:2.2em;text-align:center}

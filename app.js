@@ -3,10 +3,10 @@ import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signI
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, query, where, onSnapshot, getDoc, setDoc as fsSet, updateDoc as fsUpdate, deleteDoc as fsDelete, arrayUnion, deleteField }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=27";
-import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=27";
-import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=27";
-import { legalDoc } from "./legal.js?v=27";
+import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=30";
+import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=30";
+import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=30";
+import { legalDoc } from "./legal.js?v=30";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -114,6 +114,8 @@ const IC = {
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   camera: '<path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.2l1.4-2h5.8l1.4 2h1.2A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12.5" r="3.2"/>',
   more: '<circle cx="5.5" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.1" fill="currentColor" stroke="none"/>',
+  plus: '<path d="M12 6v12M6 12h12"/>',
+  minus: '<path d="M6 12h12"/>',
   chevron: '<path d="M9 5.5l6.5 6.5L9 18.5"/>',
   basket: '<path d="M3.5 9.5h17l-1.6 8.3a2.5 2.5 0 0 1-2.5 2h-8.8a2.5 2.5 0 0 1-2.5-2z"/><path d="M8 9.5l3-5.5M16 9.5l-3-5.5"/>',
 };
@@ -243,9 +245,14 @@ async function removeListPhoto(l) {
   await updateDoc(doc(db, "lists", l.id), { photo: deleteField() }).catch(() => toast(tr("photo.failed")));
 }
 // The list's picture: its photo, or the cart on a soft tile.
+// The list title opens the same settings panel as the ⋯ button, and scrolls to it (it sits below the list).
+function openSettings() {
+  ui.settings = !ui.settings; render();
+  if (ui.settings) document.getElementById("settings")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
 function listAvatar(l, cls = "list-ico") {
   if (l.photo) return h("img", { class: cls + " photo", src: l.photo, alt: "" });
-  return h("span", { class: cls + " blank", "aria-hidden": "true" }, iconEl("basket", "", 22, 1.9));
+  return h("span", { class: cls + " blank", "aria-hidden": "true" }, iconEl("basket", "", cls === "list-ico" ? 30 : 22, 1.8));
 }
 
 function openList(id) {
@@ -454,16 +461,35 @@ async function saveEdit(i, f) {
   await updateDoc(doc(db, "lists", cur.id), rememberUpd(item, false)).catch(() => {});
 }
 
-/* ---------- swipe (left = delete, right = edit) ---------- */
-function attachSwipe(row, fg, { left, right }) {
-  let x0 = 0, y0 = 0, dx = 0, lock = null, pid = null;
+/* ---------- swipe (left = delete, right = edit) and long press (hold) ---------- */
+const HOLD_MS = 500;
+function attachSwipe(row, fg, { left, right, hold }) {
+  let x0 = 0, y0 = 0, dx = 0, lock = null, pid = null, timer = 0;
   const reset = () => { fg.style.transform = ""; row.dataset.dir = ""; };
-  fg.addEventListener("pointerdown", e => { if (e.button > 0) return; x0 = e.clientX; y0 = e.clientY; dx = 0; lock = null; pid = e.pointerId; });
+  const stopHold = () => { clearTimeout(timer); timer = 0; row.classList.remove("holding"); };
+  // A long press opens the edit sheet. The click that follows the finger lifting is swallowed
+  // (wherever it lands after the redraw), so the item isn't ticked and the new sheet doesn't close.
+  const fireHold = () => {
+    timer = 0; pid = null; lock = null; row.classList.remove("holding");
+    const swallow = ev => { ev.preventDefault(); ev.stopPropagation(); };
+    document.addEventListener("click", swallow, { capture: true, once: true });
+    const off = () => setTimeout(() => document.removeEventListener("click", swallow, { capture: true }), 60);
+    document.addEventListener("pointerup", off, { capture: true, once: true });
+    document.addEventListener("pointercancel", off, { capture: true, once: true });
+    navigator.vibrate?.(15);
+    hold();
+  };
+  if (hold) fg.addEventListener("contextmenu", e => e.preventDefault());
+  fg.addEventListener("pointerdown", e => {
+    if (e.button > 0) return; x0 = e.clientX; y0 = e.clientY; dx = 0; lock = null; pid = e.pointerId;
+    if (hold) { stopHold(); row.classList.add("holding"); timer = setTimeout(fireHold, HOLD_MS); }
+  });
   fg.addEventListener("pointermove", e => {
     if (e.pointerId !== pid) return;
     const mx = e.clientX - x0, my = e.clientY - y0;
     if (!lock) {
       if (Math.abs(mx) < 8 && Math.abs(my) < 8) return;
+      stopHold();
       lock = Math.abs(mx) > Math.abs(my) ? "x" : "y";
       if (lock === "x") { fg.setPointerCapture(pid); fg.classList.add("dragging"); }
     }
@@ -476,6 +502,7 @@ function attachSwipe(row, fg, { left, right }) {
     fg.style.transform = `translateX(${dx}px)`;
   });
   const end = e => {
+    stopHold();
     if (e.pointerId !== pid) return; pid = null; fg.classList.remove("dragging");
     if (lock === "x") {
       row.addEventListener("click", ev => { ev.preventDefault(); ev.stopPropagation(); }, { capture: true, once: true });
@@ -489,7 +516,7 @@ function attachSwipe(row, fg, { left, right }) {
     lock = null;
   };
   fg.addEventListener("pointerup", end);
-  fg.addEventListener("pointercancel", e => { if (e.pointerId === pid) { pid = null; lock = null; fg.classList.remove("dragging"); row.classList.remove("armed"); reset(); } });
+  fg.addEventListener("pointercancel", e => { stopHold(); if (e.pointerId === pid) { pid = null; lock = null; fg.classList.remove("dragging"); row.classList.remove("armed"); reset(); } });
 }
 
 /* ---------- account, language, theme ---------- */
@@ -661,6 +688,23 @@ function homeView() {
     h("section", { class: "panel" }, create, join, err)];
 }
 
+// A plain count above 1 ("3") gets − and + beside it; other amounts ("500g") just show.
+// − at 2 clears the amount (1 is implied), which also hides the buttons again.
+function qtyBox(i) {
+  if (!i.qty) return null;
+  const n = /^\d+$/.test(i.qty) ? +i.qty : 0;
+  if (i.done || n < 2) return h("span", { class: "qty num", text: i.qty });
+  const stop = e => e.stopPropagation();
+  const step = d => e => { e.stopPropagation(); setQty(i, n + d); };
+  const btn = (name, d, label) => h("button", { type: "button", class: "ghost qty-step", "aria-label": label, onclick: step(d), onpointerdown: stop, oncontextmenu: e => e.preventDefault() }, iconEl(name, "", 16, 2.4));
+  return h("span", { class: "qty-box", onclick: stop, onpointerdown: stop },
+    btn("minus", -1, tr("qty.less")), h("span", { class: "qty num", text: String(n) }), btn("plus", 1, tr("qty.more")));
+}
+async function setQty(i, n) {
+  const qty = n >= 2 ? String(Math.min(n, 999)) : "";
+  i.qty = qty; render();
+  await updateDoc(doc(db, "lists", cur.id, "items", i.id), { qty }).catch(() => {});
+}
 function itemRow(i, l) {
   const fg = h("div", { class: "item-fg" + (i.done ? " done" : ""), role: "button", tabindex: "0", "aria-pressed": String(!!i.done),
       onclick: () => toggleDone(i), onkeydown: e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleDone(i); } } },
@@ -668,7 +712,7 @@ function itemRow(i, l) {
     h("span", { class: "item-ico", "aria-hidden": "true", text: i.icon || CAT_ICON[i.cat] || "🛒" }),
     h("span", { class: "grow item-name" }, i.name,
       i.by && i.by !== me.uid && !i.done ? h("span", { class: "muted small by", text: " · " + memberName(l, i.by) }) : null),
-    i.qty ? h("span", { class: "qty num", text: i.qty }) : null,
+    qtyBox(i),
     i.link ? h("a", { class: "item-link", href: i.link, target: "_blank", rel: "noopener noreferrer", title: i.link, "aria-label": tr("item.openLink", { host: linkHost(i.link) }),
       onclick: e => e.stopPropagation(), onpointerdown: e => e.stopPropagation() }) : null);
   fg.querySelector(".tick").innerHTML = ICON_CHECK;
@@ -676,7 +720,8 @@ function itemRow(i, l) {
   const row = h("div", { class: "swipe item" },
     h("div", { class: "swipe-bg left", "aria-hidden": "true", text: tr("delete") }),
     h("div", { class: "swipe-bg right", "aria-hidden": "true", text: tr("edit") }), fg);
-  attachSwipe(row, fg, { left: () => deleteItem(i), right: () => { ui.edit = i.id; render(); } });
+  const edit = () => { ui.edit = i.id; render(); };
+  attachSwipe(row, fg, { left: () => deleteItem(i), right: edit, hold: edit });
   return row;
 }
 
@@ -762,7 +807,7 @@ function listView() {
   const people = (l.memberUids || []).map(u => memberName(l, u));
   const editing = ui.edit && cur.items.find(i => i.id === ui.edit);
 
-  const settings = ui.settings ? h("section", { class: "panel" },
+  const settings = ui.settings ? h("section", { class: "panel", id: "settings" },
     admin ? h("form", { class: "row", onsubmit: async e => { e.preventDefault(); await renameList(l, e.target.lname.value); ui.settings = false; render(); } },
       h("label", { class: "grow" }, tr("list.rename"), h("input", { id: "lname", name: "lname", value: l.name, maxlength: 40, required: true })),
       h("button", { type: "submit" }, tr("save"))) : null,
@@ -773,7 +818,7 @@ function listView() {
 
   const head = h("button", { class: "list-head-pic", "aria-label": l.photo ? tr("photo.change") : tr("photo.add"), title: l.photo ? tr("photo.change") : tr("photo.add"), onclick: () => pickListPhoto(l) },
     listAvatar(l, "head-pic"), l.photo ? null : iconEl("camera", "cam", 12, 2.2));
-  return [brand(null, l.name, { logo: head, onTitle: () => pickListPhoto(l), titleHint: l.photo ? tr("photo.change") : tr("photo.add") }),
+  return [brand(null, l.name, { logo: head, onTitle: () => openSettings(), titleHint: tr("list.settings") }),
     h("section", { class: "panel items", id: "items" },
       !cur.loaded && !cur.items.length ? h("p", { class: "muted", text: tr("loading") })
         : !open.length ? h("div", { class: "empty" + (done.length ? "" : " tappable"), role: done.length ? null : "button", tabindex: done.length ? null : "0",
@@ -797,7 +842,7 @@ function listView() {
         h("span", { class: "small people-names" }, people.join(", "))),
       h("button", { class: "ghost code num", title: tr("invite.copyCode"), onclick: copyCode }, l.code),
       svgBtn({ class: "ghost icon-btn", "aria-label": tr("invite.share"), title: tr("invite.share"), onclick: share }, navigator.share ? ICON_SHARE : ICON_COPY),
-      h("button", { class: "ghost icon-btn", "aria-label": tr("list.settings"), title: tr("list.settings"), "aria-expanded": String(!!ui.settings), onclick: () => { ui.settings = !ui.settings; render(); } }, iconEl("more", "", 22))),
+      h("button", { class: "ghost icon-btn", "aria-label": tr("list.settings"), title: tr("list.settings"), "aria-expanded": String(!!ui.settings), onclick: openSettings }, iconEl("more", "", 22))),
     settings,
     ui.adding ? addSheet(l) : null,
     editing ? editSheet(editing) : null];
