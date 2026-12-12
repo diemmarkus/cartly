@@ -3,10 +3,10 @@ import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signI
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, query, where, onSnapshot, getDoc, setDoc as fsSet, updateDoc as fsUpdate, deleteDoc as fsDelete, arrayUnion, deleteField }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig } from "./firebase-config.js?v=3";
-import { CATS, CAT_ICON, guess, parseQuick, itemKey } from "./items.js?v=3";
-import { t as tr, lang, setLang, locale } from "./i18n.js?v=3";
-import { legalDoc } from "./legal.js?v=3";
+import { firebaseConfig } from "./firebase-config.js?v=4";
+import { CATS, CAT_ICON, guess, parseQuick, itemKey } from "./items.js?v=4";
+import { t as tr, lang, setLang, locale } from "./i18n.js?v=4";
+import { legalDoc } from "./legal.js?v=4";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -67,6 +67,34 @@ function toast(msg, action) {
   if (action) t.append(h("button", { class: "toast-act", onclick: () => { t.hidden = true; action.run(); } }, action.label));
   toast.t = setTimeout(() => t.hidden = true, action ? 5000 : 2400);
 }
+/* ---------- install as an app (home screen) ----------
+   Chrome/Edge/Samsung hand us an install prompt (beforeinstallprompt) once the page qualifies; we keep it
+   for the menu item and the one-time card on the home screen. iPhone/iPad Safari has no prompt: there we
+   explain Share → Add to Home Screen. */
+let installEvt = null;
+const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const canInstall = () => !standalone() && (!!installEvt || isIOS);
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; if (me && !cur.id) render(); });
+addEventListener("appinstalled", () => { installEvt = null; installOff(); render(); });
+function installOff() { try { localStorage.setItem("ct-install-off", "1"); } catch {} }
+function installCardWanted() { try { return canInstall() && !localStorage.getItem("ct-install-off"); } catch { return false; } }
+async function installApp() {
+  if (installEvt) {
+    const e = installEvt; e.prompt();
+    try { if ((await e.userChoice).outcome === "accepted") { installEvt = null; installOff(); } } catch {}
+    render();
+  } else if (isIOS) toast(tr("install.ios"), { label: "OK", run: () => {} });
+}
+function installCard() {
+  if (!installCardWanted()) return null;
+  return h("div", { class: "panel install-card" },
+    h("img", { src: "icon-192.png", alt: "", width: 44, height: 44 }),
+    h("div", { class: "grow" }, h("b", { text: tr("install.title") }), h("br"), h("span", { class: "muted small", text: tr(isIOS && !installEvt ? "install.ios" : "install.body") })),
+    installEvt ? h("button", { class: "primary", onclick: installApp }, tr("install.btn")) : null,
+    h("button", { class: "ghost x", "aria-label": tr("install.dismiss"), title: tr("install.dismiss"), onclick: () => { installOff(); render(); } }, "✕"));
+}
+
 function rid(n = 12) { const a = "abcdefghijkmnpqrstuvwxyz23456789"; let s = ""; for (const x of crypto.getRandomValues(new Uint8Array(n))) s += a[x % a.length]; return s; }
 function refCode() { const a = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; let s = ""; for (const x of crypto.getRandomValues(new Uint8Array(6))) s += a[x % a.length]; return s; }
 const inviteLink = code => location.origin + location.pathname + "#join-" + code;
@@ -286,6 +314,7 @@ function brand(onBack, title) {
     h("div", { id: "acctmenu", class: "menu", hidden: !ui.menuOpen },
       h("div", { class: "menu-who" }, h("b", { text: me.isAnonymous ? firstName() : (me.displayName || "") }), h("span", { class: "muted small", text: me.isAnonymous ? tr("menu.guest") : (me.email || "") })),
       me.isAnonymous ? h("button", { class: "menu-item", onclick: () => { closeMenu(); saveWithGoogle(); } }, tr("auth.saveGoogle")) : null,
+      canInstall() ? h("button", { class: "menu-item", onclick: () => { closeMenu(); installApp(); } }, tr("install.menu")) : null,
       h("button", { class: "menu-item", onclick: () => { setTheme(dark ? "light" : "dark"); closeMenu(); render(); } }, dark ? tr("theme.light") : tr("theme.dark")),
       h("button", { class: "menu-item", lang: lang === "de" ? "en" : "de", onclick: () => { setLang(lang === "de" ? "en" : "de"); closeMenu(); render(); } }, tr("lang.switchTitle")),
       h("button", { class: "menu-item", onclick: () => { closeMenu(); closeList(); history.replaceState(null, "", location.pathname); signOut(auth); } }, tr("auth.signOut")))) : null;
@@ -382,7 +411,7 @@ function homeView() {
       typeof open === "number" ? h("span", { class: "pill", text: String(open) }) : null,
       h("span", { class: "chev", "aria-hidden": "true", text: "›" }));
   });
-  return [brand(),
+  return [brand(), installCard(),
     h("section", { class: "panel" },
       h("h3", { text: tr("home.yourLists") }),
       !listsLoaded ? h("p", { class: "muted", text: tr("loading") })

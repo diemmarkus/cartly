@@ -30,6 +30,7 @@ const STORAGE = [
   ["Service worker cache", "the app's own files, so it also opens offline", "die Dateien der App selbst, damit sie auch offline startet"],
   ["ct-lang", "your language choice", "deine Sprachwahl"],
   ["ct-theme", "your light/dark choice", "deine Wahl zwischen hell und dunkel"],
+  ["ct-install-off", "that you closed the \u201cinstall as an app\u201d hint", "dass du den Hinweis \u201eals App installieren\u201c geschlossen hast"],
 ];
 
 function imprint(l) {

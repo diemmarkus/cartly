@@ -172,3 +172,9 @@ html.sheet-open,html.sheet-open body{overflow:hidden}
 }
 @keyframes sp-roll{0%,100%{transform:translateX(-6px)}50%{transform:translateX(6px)}}
 @keyframes sp-dot{0%,100%{opacity:.25}50%{opacity:1}}
+
+/* One-time "install as an app" card on the home screen */
+.install-card{flex-direction:row;align-items:center;gap:12px;padding:12px 14px}
+.install-card img{border-radius:10px;flex:none}
+.install-card .grow{flex:1;min-width:0;line-height:1.35}
+.install-card .x{padding:6px 10px;min-height:0;color:var(--muted)}

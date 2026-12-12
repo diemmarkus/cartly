@@ -27,6 +27,14 @@ fs.mkdirSync(OUT, { recursive: true });
   await p.goto("http://ct.local/index.html"); await p.waitForTimeout(800);
   await shot("home");
   ok("home lists both lists", (await p.$$(".list-row")).length === 2);
+  // Install as an app: a fake install prompt shows the card and the menu item; Install calls prompt().
+  await p.evaluate(() => { const e = new Event("beforeinstallprompt"); e.prompt = () => { window.__prompted = true; }; e.userChoice = Promise.resolve({ outcome: "accepted" }); dispatchEvent(e); });
+  await p.waitForTimeout(100);
+  ok("install card shows when the browser offers it", await p.$(".install-card") !== null);
+  await p.click("#acctbtn"); ok("menu has Install app", await p.$(".menu-item >> text=Install app") !== null); await p.click("#acctbtn");
+  await shot("home-install");
+  await p.click(".install-card button.primary"); await p.waitForTimeout(200);
+  ok("install button opens the prompt, card goes away", await p.evaluate(() => window.__prompted) && !(await p.$(".install-card")));
 
   await p.click(".list-row >> text=Family"); await p.waitForTimeout(500);
   await shot("list");
