@@ -66,6 +66,7 @@ const DICT = {
     "cat.household": "Household", "cat.care": "Personal care", "cat.baby": "Baby", "cat.pets": "Pets", "cat.other": "Other",
 
     "tab.nav": "Main", "tab.list": "List", "tab.lists": "Lists",
+    "photo.add": "Add a photo", "photo.change": "Change photo", "photo.remove": "Remove photo", "photo.failed": "Couldn't use that photo. Please try another.",
     "share.title": "Add to a list", "share.pick": "Which list?", "share.added": "{name} added",
     "install.title": "Install Cartly as an app", "install.body": "Opens from your home screen, full screen and fast, even offline.", "install.btn": "Install", "install.menu": "Install app", "install.dismiss": "Not now",
     "install.ios": "In Safari tap Share, then \u201cAdd to Home Screen\u201d.",
@@ -135,6 +136,7 @@ const DICT = {
     "cat.household": "Haushalt", "cat.care": "Drogerie", "cat.baby": "Baby", "cat.pets": "Tierbedarf", "cat.other": "Sonstiges",
 
     "tab.nav": "Navigation", "tab.list": "Liste", "tab.lists": "Listen",
+    "photo.add": "Foto hinzufügen", "photo.change": "Foto ändern", "photo.remove": "Foto entfernen", "photo.failed": "Das Foto hat nicht geklappt. Probier ein anderes.",
     "share.title": "Auf eine Liste", "share.pick": "Welche Liste?", "share.added": "{name} hinzugefügt",
     "install.title": "Cartly als App", "install.body": "Startet vom Homescreen, im Vollbild, schnell und auch offline.", "install.btn": "Installieren", "install.menu": "App installieren", "install.dismiss": "Nicht jetzt",
     "install.ios": "In Safari auf Teilen tippen, dann \u201eZum Home-Bildschirm\u201c.",

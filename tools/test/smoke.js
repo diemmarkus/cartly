@@ -73,6 +73,13 @@ fs.mkdirSync(OUT, { recursive: true });
     ok("suggestion counts remembered", l1.recents.milch.n === 6 && l1.recents.hafermilch?.n === 1 && l1.openCount === 5);
 
     // Tick off, then clear the cart
+    // Ticking right after a tab switch must not replay the page slide (the page used to wiggle sideways)
+    await p.click(".tab[data-tab=lists]"); await p.waitForTimeout(400); await p.click(".tab[data-tab=list]"); await p.waitForTimeout(400);
+    await p.evaluate(() => { window.__wig = []; const t0 = performance.now(); const f = () => { const r = document.querySelector(".items").getBoundingClientRect(); window.__wig.push(Math.round(r.x) + "," + scrollX + "," + document.documentElement.scrollWidth + "," + document.getAnimations().filter(a => /tab-from/.test(a.animationName || "")).length); if (performance.now() - t0 < 400) requestAnimationFrame(f); }; requestAnimationFrame(f); });
+    await p.click(".items .item-fg >> text=Hafermilch"); await p.waitForTimeout(450);
+    { const w = await p.evaluate(() => window.__wig); ok("ticking doesn't move the page sideways", w.length > 3 && w.every(v => v === w[0]) && w[0].endsWith(",0")); }
+    await p.click(".items .item-fg >> text=Hafermilch"); await p.waitForTimeout(1100); // untick again, back to the start
+
     // Ticking: the row shows ticked and stays put (nothing below it jumps), then moves to the cart after a pause.
     const ys = () => p.$$eval(".items .item-fg", es => es.map(e => e.querySelector(".item-ico").textContent + Math.round(e.getBoundingClientRect().x) + "," + Math.round(e.getBoundingClientRect().y) + "," + Math.round(e.getBoundingClientRect().width)).join("|"));
     const y0 = await ys(), barY = await p.$eval(".tabbar", e => e.getBoundingClientRect().y);
@@ -137,6 +144,14 @@ fs.mkdirSync(OUT, { recursive: true });
     await p.click(".sheet.edit button[type=submit]"); await p.waitForTimeout(400);
     ok("typed emoji saved and remembered", (await p.evaluate(() => [...window.__store].find(([k, v]) => k.startsWith("lists/l1/items/") && v.name === "Kaffee")[1].icon)) === "🦄" && (await p.evaluate(() => JSON.parse(localStorage.getItem("ct-icons")).kaffee)) === "🦄");
 
+    // List photo: tap the title, pick a picture → small square JPEG on the list, shown in the header and on the Lists tab
+    const chooser = p.waitForEvent("filechooser", { timeout: 3000 });
+    await p.click(".list-title"); const fc = await chooser;
+    await fc.setFiles(path.join(ROOT, "og-image.png")); await p.waitForTimeout(800);
+    const ph = await p.evaluate(() => window.__store.get("lists/l1").photo || "");
+    ok("list photo saved small (square JPEG under 90 KB)", ph.startsWith("data:image/jpeg") && ph.length < 90000 && await p.$(".list-head-pic img") !== null);
+    await shot("list-photo");
+
     // Language switch
     await p.click("#acctbtn"); await p.click(".menu-item[lang=de]"); await p.waitForTimeout(200);
     ok("language switches to German", /Obst & Gemüse/.test(await p.textContent(".items")));
@@ -160,6 +175,7 @@ fs.mkdirSync(OUT, { recursive: true });
     await p.click(".tab[data-tab=lists]"); await p.waitForTimeout(600);
     const frames = await p.evaluate(() => window.__frames), same = await p.evaluate(() => window.__bar === document.querySelector(".tabbar"));
     ok("tab bar stays perfectly still when switching tabs", same && frames.every(f => f === before));
+    ok("Lists tab shows the list photo", await p.$(".list-row img.list-ico.photo") !== null);
     ok("Lists tab shows the overview", (await p.$$(".list-row")).length >= 2 && await p.$(".tab[data-tab=lists][aria-current=page]") !== null);
     await shot("tabs-lists");
     ok("List tab carries the last list's name", /Weekend/.test(await p.textContent(".tab[data-tab=list]")));

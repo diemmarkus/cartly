@@ -3,10 +3,10 @@ import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signI
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, query, where, onSnapshot, getDoc, setDoc as fsSet, updateDoc as fsUpdate, deleteDoc as fsDelete, arrayUnion, deleteField }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=21";
-import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=21";
-import { t as tr, lang, setLang, locale } from "./i18n.js?v=21";
-import { legalDoc } from "./legal.js?v=21";
+import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=23";
+import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=23";
+import { t as tr, lang, setLang, locale } from "./i18n.js?v=23";
+import { legalDoc } from "./legal.js?v=23";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -201,6 +201,37 @@ function peopleStack(l, max = 4) {
   const shown = uids.length > max ? uids.slice(0, max - 1) : uids;
   return h("span", { class: "pstack", "aria-label": uids.map(u => memberName(l, u)).join(", ") },
     shown.map(u => personAvatar(l, u)), uids.length > shown.length ? h("span", { class: "pav more", text: "+" + (uids.length - shown.length) }) : null);
+}
+
+/* ---------- list photo ----------
+   A small square JPEG (256 px, ~30 KB) kept in the list document as a data URL: no Firebase Storage,
+   which would need the paid plan. Set by tapping the list's picture or title; anyone on the list can. */
+async function shrinkPhoto(file, size = 256) {
+  const img = await createImageBitmap(file).catch(() => null) || await new Promise((ok, no) => {
+    const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(file);
+  });
+  const side = Math.min(img.width, img.height), c = document.createElement("canvas"); c.width = c.height = size;
+  c.getContext("2d").drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size); // centre crop
+  for (const q of [.82, .7, .55]) { const url = c.toDataURL("image/jpeg", q); if (url.length < 90000) return url; }
+  throw new Error("too big");
+}
+function pickListPhoto(l) {
+  const inp = h("input", { type: "file", accept: "image/*", hidden: true });
+  inp.addEventListener("change", async () => {
+    const f = inp.files?.[0]; inp.remove(); if (!f) return;
+    try { const photo = await shrinkPhoto(f); if (cur.list?.id === l.id) { cur.list = { ...cur.list, photo }; render(); } await updateDoc(doc(db, "lists", l.id), { photo }); }
+    catch { toast(tr("photo.failed")); }
+  });
+  document.body.append(inp); inp.click();
+}
+async function removeListPhoto(l) {
+  if (cur.list?.id === l.id) { cur.list = { ...cur.list }; delete cur.list.photo; render(); }
+  await updateDoc(doc(db, "lists", l.id), { photo: deleteField() }).catch(() => toast(tr("photo.failed")));
+}
+// The list's picture: its photo, or the cart on a soft tile.
+function listAvatar(l, cls = "list-ico") {
+  if (l.photo) return h("img", { class: cls + " photo", src: l.photo, alt: "" });
+  return h("span", { class: cls, "aria-hidden": "true", text: "🛒" });
 }
 
 function openList(id) {
@@ -461,7 +492,7 @@ function setTheme(v) { try { v === "system" ? localStorage.removeItem("ct-theme"
 function closeMenu() { if (!ui.menuOpen) return; ui.menuOpen = false; const m = $("#acctmenu"); if (m) m.hidden = true; $("#acctbtn")?.setAttribute("aria-expanded", "false"); }
 document.addEventListener("click", e => { if (ui.menuOpen && !e.target.closest(".acct")) closeMenu(); });
 
-function brand(onBack, title) {
+function brand(onBack, title, opts = {}) {
   const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
   const menu = me ? h("div", { class: "acct" },
     h("button", { id: "acctbtn", class: "ghost acct-btn", "aria-haspopup": "true", "aria-expanded": String(ui.menuOpen), "aria-label": tr("menu.account"),
@@ -476,9 +507,10 @@ function brand(onBack, title) {
   const langBtn = me ? null : h("button", { class: "ghost lang", onclick: () => { setLang(lang === "de" ? "en" : "de"); render(); }, title: tr("lang.switchTitle") }, tr("lang.switch"));
   return h("header", { class: "brand" },
     onBack ? svgBtn({ class: "ghost back-icon", "aria-label": tr("back"), onclick: onBack }, ICON_BACK)
-      : h("img", { class: "logo", src: "cartly-icon.svg?v=2", alt: "", width: 36, height: 36 }),
+      : opts.logo || h("img", { class: "logo", src: "cartly-icon.svg?v=2", alt: "", width: 36, height: 36 }),
     h("div", { class: "grow brand-text" },
-      title ? h("h1", { class: "list-title", text: title }) : [h("div", { class: "brand-name", text: "cartly" }), h("div", { class: "brand-tag", text: tr("brand.tag") })]),
+      title ? h("h1", { class: "list-title" + (opts.onTitle ? " tappable" : ""), text: title, onclick: opts.onTitle || null, title: opts.titleHint || null })
+        : [h("div", { class: "brand-name", text: "cartly" }), h("div", { class: "brand-tag", text: tr("brand.tag") })]),
     langBtn, menu);
 }
 
@@ -506,7 +538,14 @@ function render() {
   if (tabs) { const fresh = tabbar(), old = navHost.firstElementChild; if (old) { old.replaceChildren(...fresh.childNodes); } else navHost.append(fresh); }
   else navHost.replaceChildren();
   document.body.classList.toggle("has-tabbar", !!tabs);
-  if (tabAnim && !matchMedia("(prefers-reduced-motion: reduce)").matches) { app.dataset.enter = tabAnim; app.getAnimations?.().forEach(a => a.cancel()); void app.offsetWidth; app.classList.remove("tab-in"); void app.offsetWidth; app.classList.add("tab-in"); }
+  // The slide-in plays once per tab switch only. (The class used to stay on #app, so every redraw, e.g. ticking
+  // an item, replayed the slide on the new rows and the page wiggled sideways.)
+  clearTimeout(render.slideT);
+  app.classList.remove("tab-in");
+  if (tabAnim && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    app.dataset.enter = tabAnim; void app.offsetWidth; app.classList.add("tab-in");
+    render.slideT = setTimeout(() => app.classList.remove("tab-in"), 300);
+  }
   tabAnim = null;
   const sp = document.getElementById("splash");
   if (sp && !sp.classList.contains("done")) { sp.classList.add("done"); setTimeout(() => sp.remove(), 400); }
@@ -568,7 +607,7 @@ function homeView() {
   const rows = lists.map(l => {
     const open = l.openCount;
     return h("button", { class: "list-row", onclick: () => openList(l.id) },
-      h("span", { class: "list-ico", "aria-hidden": "true", text: "🛒" }),
+      listAvatar(l),
       h("span", { class: "grow" }, h("b", { text: l.name }), h("br"),
         h("span", { class: "list-people" }, peopleStack(l), h("span", { class: "muted small", text: tr("home.people", { n: (l.memberUids || []).length }) }))),
       open > 0 ? h("span", { class: "pill", text: String(open) }) : null,
@@ -684,10 +723,14 @@ function listView() {
     admin ? h("form", { class: "row", onsubmit: async e => { e.preventDefault(); await renameList(l, e.target.lname.value); ui.settings = false; render(); } },
       h("label", { class: "grow" }, tr("list.rename"), h("input", { id: "lname", name: "lname", value: l.name, maxlength: 40, required: true })),
       h("button", { type: "submit" }, tr("save"))) : null,
+    h("div", { class: "row" }, h("button", { onclick: () => pickListPhoto(l) }, l.photo ? tr("photo.change") : tr("photo.add")),
+      l.photo ? h("button", { class: "ghost", onclick: () => removeListPhoto(l) }, tr("photo.remove")) : null),
     admin ? h("button", { class: "danger", onclick: () => { if (confirm(tr("del.confirm", { name: l.name }))) deleteList(l); } }, tr("del.button"))
       : h("button", { class: "danger", onclick: () => { if (confirm(tr("leave.confirm", { name: l.name }))) leaveList(l); } }, tr("leave.button"))) : null;
 
-  return [brand(null, l.name),
+  const head = h("button", { class: "list-head-pic", "aria-label": l.photo ? tr("photo.change") : tr("photo.add"), title: l.photo ? tr("photo.change") : tr("photo.add"), onclick: () => pickListPhoto(l) },
+    listAvatar(l, "head-pic"), l.photo ? null : h("span", { class: "cam", "aria-hidden": "true", text: "📷" }));
+  return [brand(null, l.name, { logo: head, onTitle: () => pickListPhoto(l), titleHint: l.photo ? tr("photo.change") : tr("photo.add") }),
     h("section", { class: "panel items", id: "items" },
       !cur.loaded && !cur.items.length ? h("p", { class: "muted", text: tr("loading") })
         : !open.length ? h("div", { class: "empty" + (done.length ? "" : " tappable"), role: done.length ? null : "button", tabindex: done.length ? null : "0",
@@ -771,7 +814,7 @@ function shareView() {
       h("h3", { text: tr("share.pick") }),
       !listsLoaded ? h("p", { class: "muted", text: tr("loading") })
         : lists.length ? h("div", { class: "lists" }, lists.map(l => h("button", { class: "list-row", onclick: () => addSharedTo(l.id) },
-            h("span", { class: "list-ico", "aria-hidden": "true", text: "🛒" }),
+            listAvatar(l),
             h("span", { class: "grow" }, h("b", { text: l.name })),
             h("span", { class: "chev", "aria-hidden": "true", text: "+" }))))
         : h("p", { class: "muted", text: me.isAnonymous ? tr("home.emptyGuest") : tr("home.empty") }))];
