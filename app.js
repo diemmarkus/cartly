@@ -3,10 +3,10 @@ import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signI
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, query, where, onSnapshot, getDoc, setDoc as fsSet, updateDoc as fsUpdate, deleteDoc as fsDelete, arrayUnion, deleteField }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=26";
-import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=26";
-import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=26";
-import { legalDoc } from "./legal.js?v=26";
+import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=27";
+import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=27";
+import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=27";
+import { legalDoc } from "./legal.js?v=27";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -93,7 +93,7 @@ function installCard() {
     h("img", { src: "icon-192.png", alt: "", width: 44, height: 44 }),
     h("div", { class: "grow" }, h("b", { text: tr("install.title") }), h("br"), h("span", { class: "muted small", text: tr(isIOS && !installEvt ? "install.ios" : "install.body") })),
     installEvt ? h("button", { class: "primary", onclick: installApp }, tr("install.btn")) : null,
-    h("button", { class: "ghost x", "aria-label": tr("install.dismiss"), title: tr("install.dismiss"), onclick: () => { installOff(); render(); } }, "✕"));
+    h("button", { class: "ghost x", "aria-label": tr("install.dismiss"), title: tr("install.dismiss"), onclick: () => { installOff(); render(); } }, iconEl("close", "", 18)));
 }
 
 function rid(n = 12) { const a = "abcdefghijkmnpqrstuvwxyz23456789"; let s = ""; for (const x of crypto.getRandomValues(new Uint8Array(n))) s += a[x % a.length]; return s; }
@@ -103,14 +103,28 @@ const known = msg => Object.assign(new Error(msg), { known: true });
 const firstName = () => (me?.displayName || guestName || "").trim().split(/\s+/)[0] || tr("someone");
 const memberName = (l, uid) => uid === me?.uid ? tr("you") : (l?.members?.[uid]?.name || tr("someone"));
 function svgBtn(attrs, svg) { const b = h("button", attrs); b.innerHTML = svg; return b; }
-const ICON_BACK = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
-const ICON_SHARE = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>';
-const ICON_COPY = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
+// One small line-icon set for the whole UI (24px grid, round caps, currentColor), so every control looks alike.
+// Item emojis stay emojis; everything else that is chrome uses these.
+const IC = {
+  back: '<path d="M15 5l-7 7 7 7"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  share: '<path d="M12 3v12M7.5 7.5L12 3l4.5 4.5"/><path d="M5 13v5a3 3 0 0 0 3 3h8a3 3 0 0 0 3-3v-5"/>',
+  copy: '<rect x="9" y="9" width="12" height="12" rx="3"/><path d="M5 15V6a3 3 0 0 1 3-3h7"/>',
+  link: '<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3.2-3.2a4.5 4.5 0 0 0-6.4-6.4L12 5.6"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3.2 3.2a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  camera: '<path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.2l1.4-2h5.8l1.4 2h1.2A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12.5" r="3.2"/>',
+  more: '<circle cx="5.5" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.1" fill="currentColor" stroke="none"/>',
+  chevron: '<path d="M9 5.5l6.5 6.5L9 18.5"/>',
+  basket: '<path d="M3.5 9.5h17l-1.6 8.3a2.5 2.5 0 0 1-2.5 2h-8.8a2.5 2.5 0 0 1-2.5-2z"/><path d="M8 9.5l3-5.5M16 9.5l-3-5.5"/>',
+};
+function icon(name, size = 20, sw = 2) {
+  return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[name]}</svg>`;
+}
+function iconEl(name, cls = "", size, sw) { const e = h("span", { class: ("ico " + cls).trim(), "aria-hidden": "true" }); e.innerHTML = icon(name, size, sw); return e; }
+const ICON_BACK = icon("back", 22, 2.2), ICON_SHARE = icon("share"), ICON_COPY = icon("copy"), ICON_LINK = icon("link", 18), ICON_CHECK = icon("check", 16, 3);
 // Empty-state illustrations (from the logo thread). Inline so they follow the colour tokens in light and dark.
 const ART_EMPTY = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 120 120\" width=\"112\" height=\"112\" fill=\"none\" aria-hidden=\"true\"><circle cx=\"60\" cy=\"62\" r=\"50\" fill=\"var(--accent-soft, #ede7fa)\"/><g transform=\"translate(24 40) scale(0.9)\"><path d=\"M0 -9C-3 -12 -12 -11 -12 -1C-12 8 -6 13 -3 12C-1 11.5 1 11.5 3 12C6 13 12 8 12 -1C12 -11 3 -12 0 -9Z\" fill=\"#EF4444\"/><path d=\"M0 -9V-14\" stroke=\"#7a4b24\" stroke-width=\"2.2\" stroke-linecap=\"round\"/><path d=\"M1 -12C3 -17 9 -17 10 -15C8 -12 4 -11 1 -12Z\" fill=\"#22A559\"/><ellipse cx=\"-6\" cy=\"-3\" rx=\"2\" ry=\"3.5\" fill=\"#fff\" opacity=\"0.45\"/></g><g transform=\"translate(100 74) rotate(24) scale(0.85)\"><path d=\"M-6 -8L6 -8L1 18Q0 20 -1 18Z\" fill=\"#F97316\" stroke=\"#F97316\" stroke-width=\"2\" stroke-linejoin=\"round\"/><path d=\"M-3 -2h3M-1 5h3M-2 11h2\" stroke=\"#c2410c\" stroke-width=\"1.6\" stroke-linecap=\"round\"/><path d=\"M0 -8C-2 -14 -7 -17 -9 -16M0 -8C0 -15 1 -19 3 -20M0 -8C3 -13 8 -15 10 -14\" stroke=\"#22A559\" stroke-width=\"2.6\" stroke-linecap=\"round\" fill=\"none\"/></g><g transform=\"translate(8 10)\"><path d=\"M38 40V33a12 12 0 0 1 24 0v7\" stroke=\"var(--accent, #5B21B6)\" stroke-width=\"5\" fill=\"none\" stroke-linecap=\"round\"/><path d=\"M24 40H76L71 82Q70.5 86 66.5 86H33.5Q29.5 86 29 82Z\" fill=\"var(--accent, #5B21B6)\" stroke=\"var(--accent, #5B21B6)\" stroke-width=\"3\" stroke-linejoin=\"round\"/><path d=\"M50 76C39 72 39 57 50 50C61 57 61 72 50 76Z\" fill=\"#ffffff\"/><path d=\"M50 76V60\" stroke=\"var(--accent, #5B21B6)\" stroke-width=\"2.5\" stroke-linecap=\"round\"/></g><circle cx=\"89\" cy=\"34\" r=\"15\" fill=\"#22A559\" stroke=\"var(--surface, #ffffff)\" stroke-width=\"4\"/><path d=\"M89 27v14M82 34h14\" stroke=\"#ffffff\" stroke-width=\"4\" stroke-linecap=\"round\"/></svg>";
 const ART_DONE = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 120 120\" width=\"112\" height=\"112\" fill=\"none\" aria-hidden=\"true\"><circle cx=\"60\" cy=\"62\" r=\"50\" fill=\"var(--accent-soft, #ede7fa)\"/><circle cx=\"20\" cy=\"44\" r=\"3\" fill=\"#EF4444\"/><circle cx=\"108\" cy=\"66\" r=\"3\" fill=\"#F5B841\"/><circle cx=\"28\" cy=\"98\" r=\"2.5\" fill=\"#22A559\"/><circle cx=\"14\" cy=\"70\" r=\"2.5\" fill=\"#F97316\"/><circle cx=\"104\" cy=\"52\" r=\"2.5\" fill=\"#22A559\"/><rect x=\"96\" y=\"14\" width=\"6\" height=\"6\" rx=\"1.5\" fill=\"#F97316\" transform=\"rotate(20 99 17)\"/><rect x=\"18\" y=\"20\" width=\"5\" height=\"5\" rx=\"1.5\" fill=\"#F5B841\" transform=\"rotate(-15 20 22)\"/><g transform=\"translate(8 10)\"><g transform=\"rotate(-18 44 30)\"><rect x=\"37\" y=\"4\" width=\"13\" height=\"44\" rx=\"6.5\" fill=\"#F5B841\"/><path d=\"M40 14l7 -3M40 23l7 -3M40 32l7 -3\" stroke=\"#C98A3E\" stroke-width=\"2.2\" stroke-linecap=\"round\"/></g><path d=\"M58 42C54 30 58 18 66 14C70 24 68 36 62 42Z\" fill=\"#22A559\"/><path d=\"M64 42C64 30 72 22 80 22C80 32 74 40 68 42Z\" fill=\"#15803D\"/><g transform=\"translate(32 30) rotate(-28) scale(0.9)\"><path d=\"M-6 -8L6 -8L1 18Q0 20 -1 18Z\" fill=\"#F97316\" stroke=\"#F97316\" stroke-width=\"2\" stroke-linejoin=\"round\"/><path d=\"M-3 -2h3M-1 5h3M-2 11h2\" stroke=\"#c2410c\" stroke-width=\"1.6\" stroke-linecap=\"round\"/><path d=\"M0 -8C-2 -14 -7 -17 -9 -16M0 -8C0 -15 1 -19 3 -20M0 -8C3 -13 8 -15 10 -14\" stroke=\"#22A559\" stroke-width=\"2.6\" stroke-linecap=\"round\" fill=\"none\"/></g></g><g transform=\"translate(8 10)\"><path d=\"M38 40V33a12 12 0 0 1 24 0v7\" stroke=\"var(--accent, #5B21B6)\" stroke-width=\"5\" fill=\"none\" stroke-linecap=\"round\"/><path d=\"M24 40H76L71 82Q70.5 86 66.5 86H33.5Q29.5 86 29 82Z\" fill=\"var(--accent, #5B21B6)\" stroke=\"var(--accent, #5B21B6)\" stroke-width=\"3\" stroke-linejoin=\"round\"/><path d=\"M50 76C39 72 39 57 50 50C61 57 61 72 50 76Z\" fill=\"#ffffff\"/><path d=\"M50 76V60\" stroke=\"var(--accent, #5B21B6)\" stroke-width=\"2.5\" stroke-linecap=\"round\"/></g><circle cx=\"90\" cy=\"88\" r=\"14\" fill=\"#22A559\" stroke=\"var(--surface, #ffffff)\" stroke-width=\"4\"/><path d=\"M83.5 88.5l4.5 4.5 8.5-9\" stroke=\"#ffffff\" stroke-width=\"4\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>";
-const ICON_LINK = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.5 1.5"/><path d="M14 10a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.5-1.5"/></svg>';
-const ICON_CHECK = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 
 /* ---------- lists ---------- */
 function watchLists() {
@@ -231,7 +245,7 @@ async function removeListPhoto(l) {
 // The list's picture: its photo, or the cart on a soft tile.
 function listAvatar(l, cls = "list-ico") {
   if (l.photo) return h("img", { class: cls + " photo", src: l.photo, alt: "" });
-  return h("span", { class: cls, "aria-hidden": "true", text: "🛒" });
+  return h("span", { class: cls + " blank", "aria-hidden": "true" }, iconEl("basket", "", 22, 1.9));
 }
 
 function openList(id) {
@@ -636,7 +650,7 @@ function homeView() {
       h("span", { class: "grow" }, h("b", { text: l.name }), h("br"),
         h("span", { class: "list-people" }, peopleStack(l), h("span", { class: "muted small", text: tr("home.people", { n: (l.memberUids || []).length }) }))),
       open > 0 ? h("span", { class: "pill", text: String(open) }) : null,
-      h("span", { class: "chev", "aria-hidden": "true", text: "›" }));
+      iconEl("chevron", "chev", 18));
   });
   return [brand(), installCard(),
     h("section", { class: "panel" },
@@ -688,7 +702,7 @@ function addSheet(l) {
       const ico = ui.addIcon || iconFor(m.name, r);
       pv.replaceChildren(...(m.name ? [h("button", { type: "button", class: "item-ico ico-btn" + (ui.addPicker ? " on" : ""), "aria-label": tr("icon.change"), title: tr("icon.change"), "aria-expanded": String(!!ui.addPicker),
           onpointerdown: e => e.preventDefault(), onclick: () => { ui.addPicker = !ui.addPicker; render(); } }, ico), h("span", { class: "grow", text: m.name }), m.qty ? h("span", { class: "qty num", text: m.qty }) : null,
-        m.link ? h("span", { class: "muted small link-host", text: "🔗 " + linkHost(m.link) }) : null,
+        m.link ? h("span", { class: "muted small link-host" }, iconEl("link", "inline", 13), linkHost(m.link)) : null,
         h("button", { type: "button", class: "cat-chip" + (ui.addCatOpen ? " on" : ""), title: tr("cat.change"), "aria-label": tr("cat.change"), onpointerdown: e => e.preventDefault(),
           onclick: () => { ui.addCatOpen = !ui.addCatOpen; render(); if (ui.addCatOpen) setTimeout(() => $("#acat")?.focus(), 0); } }, catLabel(ui.addCat || catFor(m.name, r)))] : [h("span", { class: "muted small", text: tr("add.hint") })]).filter(Boolean)); }
   };
@@ -696,7 +710,7 @@ function addSheet(l) {
   const close = () => { ui.adding = false; ui.justAdded = []; ui.addIcon = null; ui.addPicker = false; ui.addCat = null; ui.addCatOpen = false; render(); };
   const form = h("form", { class: "panel sheet add", onsubmit: e => { e.preventDefault(); const v = input.value.trim(); if (!v) return; const ic = ui.addIcon, ct = ui.addCat; input.value = ""; ui.addIcon = null; ui.addPicker = false; ui.addCat = null; ui.addCatOpen = false; addItem(v, ic, ct); input._sync(); input.focus(); } },
     h("div", { class: "sheet-head" },
-      h("button", { type: "button", class: "ghost x", "aria-label": tr("close"), onclick: close }, "✕"),
+      h("button", { type: "button", class: "ghost x", "aria-label": tr("close"), onclick: close }, iconEl("close")),
       h("h2", { class: "grow", text: tr("add.title") }),
       h("button", { class: "primary", type: "submit" }, tr("add"))),
     input,
@@ -716,7 +730,7 @@ function editSheet(i) {
   const pick = iconPicker(f.dataset.icon, ic => { f.dataset.icon = ui.editIcon = ic; });
   f.append(
     h("div", { class: "sheet-head" },
-      h("button", { type: "button", class: "ghost x", "aria-label": tr("cancel"), onclick: () => { ui.edit = null; ui.editIcon = null; render(); } }, "✕"),
+      h("button", { type: "button", class: "ghost x", "aria-label": tr("cancel"), onclick: () => { ui.edit = null; ui.editIcon = null; render(); } }, iconEl("close")),
       h("h2", { class: "grow", text: tr("edit.title") }),
       h("button", { class: "primary", type: "submit" }, tr("save"))),
     h("div", { class: "row" },
@@ -758,7 +772,7 @@ function listView() {
       : h("button", { class: "danger", onclick: () => { if (confirm(tr("leave.confirm", { name: l.name }))) leaveList(l); } }, tr("leave.button"))) : null;
 
   const head = h("button", { class: "list-head-pic", "aria-label": l.photo ? tr("photo.change") : tr("photo.add"), title: l.photo ? tr("photo.change") : tr("photo.add"), onclick: () => pickListPhoto(l) },
-    listAvatar(l, "head-pic"), l.photo ? null : h("span", { class: "cam", "aria-hidden": "true", text: "📷" }));
+    listAvatar(l, "head-pic"), l.photo ? null : iconEl("camera", "cam", 12, 2.2));
   return [brand(null, l.name, { logo: head, onTitle: () => pickListPhoto(l), titleHint: l.photo ? tr("photo.change") : tr("photo.add") }),
     h("section", { class: "panel items", id: "items" },
       !cur.loaded && !cur.items.length ? h("p", { class: "muted", text: tr("loading") })
@@ -775,7 +789,7 @@ function listView() {
     done.length ? h("section", { class: "panel cart" },
       h("div", { class: "cart-head" },
         h("button", { class: "ghost cart-toggle grow", "aria-expanded": String(ui.cartOpen), onclick: () => { ui.cartOpen = !ui.cartOpen; render(); } },
-          h("span", { class: "caret" + (ui.cartOpen ? " open" : ""), "aria-hidden": "true", text: "›" }), " ", tr("cart.title", { n: done.length })),
+          iconEl("chevron", "caret" + (ui.cartOpen ? " open" : ""), 18), " ", tr("cart.title", { n: done.length })),
         h("button", { class: "ghost clear", onclick: clearCart }, tr("cart.clear"))),
       ui.cartOpen ? done.map(i => itemRow(i, l)) : null) : null,
     h("section", { class: "panel invite" },
@@ -783,7 +797,7 @@ function listView() {
         h("span", { class: "small people-names" }, people.join(", "))),
       h("button", { class: "ghost code num", title: tr("invite.copyCode"), onclick: copyCode }, l.code),
       svgBtn({ class: "ghost icon-btn", "aria-label": tr("invite.share"), title: tr("invite.share"), onclick: share }, navigator.share ? ICON_SHARE : ICON_COPY),
-      h("button", { class: "ghost icon-btn", "aria-label": tr("list.settings"), title: tr("list.settings"), "aria-expanded": String(!!ui.settings), onclick: () => { ui.settings = !ui.settings; render(); } }, "⋯")),
+      h("button", { class: "ghost icon-btn", "aria-label": tr("list.settings"), title: tr("list.settings"), "aria-expanded": String(!!ui.settings), onclick: () => { ui.settings = !ui.settings; render(); } }, iconEl("more", "", 22))),
     settings,
     ui.adding ? addSheet(l) : null,
     editing ? editSheet(editing) : null];
@@ -839,7 +853,7 @@ function shareView() {
   return [brand(() => { clearShare(); render(); }, tr("share.title")),
     h("section", { class: "panel" },
       h("label", {}, tr("edit.name"), h("input", { id: "sname", value: s.name, maxlength: 60, placeholder: tr("add.ph") })),
-      s.link ? h("p", { class: "muted small link-line" }, "🔗 ", h("a", { href: s.link, target: "_blank", rel: "noopener noreferrer", text: linkHost(s.link) })) : null),
+      s.link ? h("p", { class: "muted small link-line" }, iconEl("link", "inline", 14), h("a", { href: s.link, target: "_blank", rel: "noopener noreferrer", text: linkHost(s.link) })) : null),
     h("section", { class: "panel" },
       h("h3", { text: tr("share.pick") }),
       !listsLoaded ? h("p", { class: "muted", text: tr("loading") })
