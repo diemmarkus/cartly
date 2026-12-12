@@ -184,3 +184,4 @@ html.sheet-open,html.sheet-open body{overflow:hidden}
 .item-link:active{background:var(--accent-soft)}
 .item-fg.done .item-link{color:var(--done)}
 .link-host{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:40%}
+.link-line a{color:var(--accent-text)}

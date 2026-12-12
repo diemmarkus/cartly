@@ -12,6 +12,7 @@ Shared shopping lists for the family. Create a list, invite people with a link, 
 - List grouped by aisle in shopping order; tap to tick off, ticked items go to "In the cart", **Clear** removes them (with Undo)
 - Optional link per item: paste it with the item (or alone, and the name comes from the address); the 🔗 on the item opens it
 - Swipe left = delete (with Undo), swipe right = edit (name, amount, link, aisle, icon)
+- Share links into Cartly from other apps (Android, installed app): pick a list, the item gets the link
 - English and German UI, light and dark mode, works offline (service worker + Firestore cache), installable as an app
 
 ## Stack

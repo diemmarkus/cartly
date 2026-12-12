@@ -111,6 +111,16 @@ fs.mkdirSync(OUT, { recursive: true });
   } else {
     ok("guest sees no create form", true);
   }
+  if (!process.env.GUEST) {
+    // Shared from another app (Android share sheet → ./?share_title=…&share_text=…)
+    await p.goto("http://ct.local/index.html?share_title=" + encodeURIComponent("Barista Espresso 1kg | Shop") + "&share_text=" + encodeURIComponent("Look at this https://shop.example/espresso"));
+    await p.waitForTimeout(700);
+    ok("shared link asks which list", (await p.textContent(".list-title")) === "Add to a list" && (await p.inputValue("#sname")) === "Barista Espresso 1kg" && new URL(p.url()).search === "");
+    await shot("share");
+    await p.click(".list-row >> text=Party Saturday"); await p.waitForTimeout(600);
+    const it = await p.evaluate(() => [...window.__store].find(([k, v]) => k.startsWith("lists/l2/items/") && /Barista/.test(v.name))?.[1]);
+    ok("shared item lands on the picked list with its link", (await p.textContent(".list-title")) === "Party Saturday" && it && it.link === "https://shop.example/espresso" && it.qty === "1kg");
+  }
   // Dark mode screenshot
   await p.emulateMedia({ colorScheme: "dark" }); await p.goto("http://ct.local/index.html#list-l1"); await p.reload(); await p.waitForTimeout(700); await shot("list-dark");
   ok("no page errors", errs.length === 0); if (errs.length) console.log(errs.join("\n"));

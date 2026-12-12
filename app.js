@@ -3,10 +3,10 @@ import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signI
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, query, where, onSnapshot, getDoc, setDoc as fsSet, updateDoc as fsUpdate, deleteDoc as fsDelete, arrayUnion, deleteField }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig } from "./firebase-config.js?v=6";
-import { CATS, CAT_ICON, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=6";
-import { t as tr, lang, setLang, locale } from "./i18n.js?v=6";
-import { legalDoc } from "./legal.js?v=6";
+import { firebaseConfig } from "./firebase-config.js?v=7";
+import { CATS, CAT_ICON, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=7";
+import { t as tr, lang, setLang, locale } from "./i18n.js?v=7";
+import { legalDoc } from "./legal.js?v=7";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -353,7 +353,7 @@ addEventListener("hashchange", () => { const l = legalHash(); if (l !== ui.legal
 function render() {
   const ae = document.activeElement?.id, saved = {};
   for (const el of app.querySelectorAll("input[id],select[id]")) saved[el.id] = el.value;
-  app.replaceChildren(...[...(ui.legal ? legalView(ui.legal) : !me ? signInView() : cur.id ? listView() : homeView()), legalFooter()].filter(Boolean));
+  app.replaceChildren(...[...(ui.legal ? legalView(ui.legal) : !me ? signInView() : cur.id ? listView() : ui.share ? shareView() : homeView()), legalFooter()].filter(Boolean));
   const sp = document.getElementById("splash");
   if (sp && !sp.classList.contains("done")) { sp.classList.add("done"); setTimeout(() => sp.remove(), 400); }
   // Typed values survive a redraw (live updates redraw everything); inputs new on screen keep their defaults.
@@ -569,8 +569,53 @@ function syncOpenCount() {
   updateDoc(doc(db, "lists", cur.id), { openCount: n }).catch(() => {});
 }
 
+/* ---------- shared into Cartly (Android share sheet) ----------
+   The installed app is a share target (manifest "share_target", GET): Chrome opens ./?share_title=…&share_text=…&share_url=….
+   We keep what was shared in sessionStorage (it survives a sign-in), tidy the address bar, and ask which list it goes on. */
+const SHARE_KEY = "ct-share";
+function readShare() {
+  const q = new URLSearchParams(location.search);
+  if (q.has("share_url") || q.has("share_text") || q.has("share_title")) {
+    const raw = { title: q.get("share_title") || "", text: q.get("share_text") || "", url: q.get("share_url") || "" };
+    try { sessionStorage.setItem(SHARE_KEY, JSON.stringify(raw)); } catch {}
+    history.replaceState(null, "", location.pathname);
+  }
+  try { return JSON.parse(sessionStorage.getItem(SHARE_KEY) || "null"); } catch { return null; }
+}
+// Many apps put the link in "text" instead of "url", and page titles carry the shop's name ("Kaffee 1kg | Shop").
+function shareEntry(raw) {
+  const fromText = splitLink(raw.text), link = safeLink(raw.url) || fromText.link;
+  const title = (raw.title || "").split(/\s+[|–—·]\s+|\s+-\s+/)[0].trim();
+  const name = (title || fromText.text || (link ? nameFromLink(link) : "")).slice(0, 60);
+  return { name, link };
+}
+function clearShare() { ui.share = null; try { sessionStorage.removeItem(SHARE_KEY); } catch {} }
+async function addSharedTo(listId) {
+  const name = ($("#sname")?.value || ui.share.name).trim(), link = ui.share.link;
+  if (!name && !link) return;
+  clearShare(); openList(listId);
+  await addItem([name, link].filter(Boolean).join(" "));
+  toast(tr("share.added", { name: name || link }));
+}
+function shareView() {
+  const s = ui.share;
+  return [brand(() => { clearShare(); render(); }, tr("share.title")),
+    h("section", { class: "panel" },
+      h("label", {}, tr("edit.name"), h("input", { id: "sname", value: s.name, maxlength: 60, placeholder: tr("add.ph") })),
+      s.link ? h("p", { class: "muted small link-line" }, "🔗 ", h("a", { href: s.link, target: "_blank", rel: "noopener noreferrer", text: linkHost(s.link) })) : null),
+    h("section", { class: "panel" },
+      h("h3", { text: tr("share.pick") }),
+      !listsLoaded ? h("p", { class: "muted", text: tr("loading") })
+        : lists.length ? h("div", { class: "lists" }, lists.map(l => h("button", { class: "list-row", onclick: () => addSharedTo(l.id) },
+            h("span", { class: "list-ico", "aria-hidden": "true", text: "🛒" }),
+            h("span", { class: "grow" }, h("b", { text: l.name })),
+            h("span", { class: "chev", "aria-hidden": "true", text: "+" }))))
+        : h("p", { class: "muted", text: me.isAnonymous ? tr("home.emptyGuest") : tr("home.empty") }))];
+}
+
 /* ---------- boot ---------- */
 applyTheme(getTheme());
+{ const raw = readShare(); if (raw) { ui.share = shareEntry(raw); if (!ui.share.name && !ui.share.link) clearShare(); } }
 if ("serviceWorker" in navigator) {
   addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
   navigator.serviceWorker.addEventListener("message", e => {
@@ -588,6 +633,6 @@ onAuthStateChanged(auth, async user => {
   watchLists();
   const j = location.hash.match(/^#join-([A-Za-z0-9]{6})$/), lm = location.hash.match(/^#list-([a-z0-9]+)$/);
   if (j) { try { await joinByCode(j[1]); } catch (e) { history.replaceState(null, "", location.pathname); render(); toast(e.known ? e.message : tr("err.generic")); } }
-  else if (lm) openList(lm[1]);
+  else if (lm && !ui.share) openList(lm[1]);
   else render();
 });
