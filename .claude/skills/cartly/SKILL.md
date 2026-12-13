@@ -18,13 +18,16 @@ Shared grocery lists, built as a sibling of MoneTrip (diemmarkus/monetrip) with 
 | `app.js` | The whole app: Firebase, state, views (`h()` builds DOM, `render()` redraws `#app` and restores input values by `id`), actions. |
 | `items.js` | `CATS` (aisles in shopping order), `CAT_ICON`, `RULES` (aisle, emoji, EN/DE keywords), `guess(name)` (longest keyword wins; ≤3-letter keywords must be whole words), `parseQuick("2 Milch")` → `{name, qty}`. Add vocabulary here. |
 | `i18n.js` | `DICT.en` / `DICT.de`; every UI string, incl. `cat.<aisle>`. New aisle → add both names. |
-| `legal.js` | Imprint and privacy (Austrian law). Operator details are Markus's real ones. Keep `STORAGE` in sync with localStorage keys (`ct-lang`, `ct-theme`). |
-| `sw.js` | Offline cache, same as MoneTrip: page stale-while-revalidate, `?v=` files cache-first. |
+| `legal.js` | Imprint and privacy (Austrian law). Operator details are Markus's real ones. Keep `STORAGE` in sync with localStorage keys (`ct-lang`, `ct-theme`, `ct-snap`, ...). |
+| `sw.js` | Offline cache, same as MoneTrip: page stale-while-revalidate, `?v=` files cache-first. `warm()` prefetches every file the page names on install and when a new deploy arrives (before telling open pages), so starts and update reloads need no network. |
 | `firestore.rules` | Not deployed by git: Markus pastes them into the Firebase console. |
 | `tools/bump-version.py` | Run before every commit. |
 | `tools/test/smoke.js` | Playwright against fake Firebase (`tools/test/stubs/`: list `l1` Family with Markus+Anna, list `l2`). |
+| `tools/test/instant.js` | Instant start: copy shown before Firebase loads, taps saved later, copy removed on sign-out. |
 
 ## Behaviour
+
+- Instant start (speed): app.js does not import Firebase statically; it loads the SDK with `import()` (`fbLoaded`) and draws the last screen from `ct-snap` in localStorage (me, lists, open list + items; `saveSnap` after renders, `dropSnap` on sign-out) right away. Until then `doc()`/`collection()` return lazy refs and `setDoc`/`updateDoc`/`deleteDoc` queue (`withFs`); `onSnapshot`/`getDoc` wait for `authReady`. `onAuth` keeps the copy when the same uid signs in (`same`), and only attaches listeners (`listenList`) so open sheets stay open. Use the wrapped Firebase functions in app.js; for anything new from the SDK use `fs.`/`A.` after `fbLoaded`. Auth uses `initializeAuth` and leaves out the popup/redirect helper (phones load an iframe from Google with it, before auth resolves) when a Google user's copy exists; sign-in calls pass `A.browserPopupRedirectResolver` themselves. Never-signed-in devices see sign-in before Firebase loads.
 
 - Lists: anyone signed in with Google can create; guests (anonymous auth + first name) can only join by code/link. Creator can rename/delete; others can leave.
 - Adding: floating `#fab` opens the add sheet (✕ · title · Add). Sheet stays open after each item; Enter adds. Duplicate open items are not added twice (amount updated). Each add bumps `recents` on the list (shared suggestions; hand-picked aisle/icon stick).
@@ -44,7 +47,7 @@ Shared grocery lists, built as a sibling of MoneTrip (diemmarkus/monetrip) with 
 
 ## Workflow
 
-1. `git pull` first. 2. Change; strings in both languages. 3. `python3 tools/bump-version.py`. 4. `node --check --input-type=module < app.js`, `node tools/test/smoke.js`, `GUEST=1 node tools/test/smoke.js`. 5. Commit, push to `main`. 6. If `firestore.rules` changed, give Markus the full block to paste.
+1. `git pull` first. 2. Change; strings in both languages. 3. `python3 tools/bump-version.py`. 4. `node --check --input-type=module < app.js`, `node tools/test/smoke.js`, `GUEST=1 node tools/test/smoke.js`, `node tools/test/instant.js`. 5. Commit, push to `main`. 6. If `firestore.rules` changed, give Markus the full block to paste.
 
 ## Icons
 

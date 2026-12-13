@@ -1,12 +1,7 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signOut, signInAnonymously, updateProfile, linkWithPopup }
-  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, query, where, onSnapshot, getDoc, setDoc as fsSet, updateDoc as fsUpdate, deleteDoc as fsDelete, arrayUnion, deleteField }
-  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=37";
-import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=37";
-import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=37";
-import { legalDoc } from "./legal.js?v=37";
+import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=40";
+import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=40";
+import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=40";
+import { legalDoc } from "./legal.js?v=40";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -30,17 +25,41 @@ function setBusy(key, on) {
   } else { clearTimeout(busyShowT); clearTimeout(busyCapT); busyShowT = busyCapT = 0; busyBar.hidden = true; }
 }
 const track = (key, p) => { setBusy(key, true); return p.finally(() => setBusy(key, false)); };
-const setDoc = (...a) => track("save", fsSet(...a));
-const updateDoc = (...a) => track("save", fsUpdate(...a));
-const deleteDoc = (...a) => track("save", fsDelete(...a));
 
-const fbApp = initializeApp(firebaseConfig);
-const auth = getAuth(fbApp);
-// Lists and items are kept on the phone too, so the app opens and works in a supermarket without signal.
-const db = (() => {
-  try { return initializeFirestore(fbApp, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); }
-  catch { return getFirestore(fbApp); }
-})();
+/* ---------- Firebase, loaded beside the app ----------
+   The app no longer waits for Firebase (about 700 KB of code) and Google's sign-in check before it shows
+   anything: it draws the last screen from a copy kept on the phone (see "instant start") and Firebase loads
+   in parallel. Until then, references and writes are kept as plain descriptions and done once it is there
+   (in order), and listeners start once the sign-in is known. */
+const SDK = "https://www.gstatic.com/firebasejs/10.12.2/";
+let fs = null, db = null, auth = null, A = null, authKnown = false;
+let fbLoaded, authReady;
+{ let ok; authReady = new Promise(r => ok = r); authReady.ok = ok; }
+const ref = (kind, p) => fs ? fs[kind](db, ...p) : { lazy: kind, p };
+const real = r => r?.lazy ? fs[r.lazy](db, ...r.p) : r;
+const doc = (_db, ...p) => ref("doc", p);
+const collection = (_db, ...p) => ref("collection", p);
+const query = (c, ...w) => fs.query(real(c), ...w);
+const where = (...a) => fs.where(...a);
+const deleteField = () => fs ? fs.deleteField() : { sentinel: "deleteField", a: [] };
+const arrayUnion = (...a) => fs ? fs.arrayUnion(...a) : { sentinel: "arrayUnion", a };
+const realData = d => d && Object.fromEntries(Object.entries(d).map(([k, v]) => [k, v?.sentinel ? fs[v.sentinel](...v.a) : v]));
+const withFs = fn => fs ? fn() : fbLoaded.then(fn);
+const setDoc = (r, d, o) => track("save", withFs(() => o ? fs.setDoc(real(r), realData(d), o) : fs.setDoc(real(r), realData(d))));
+const updateDoc = (r, d) => track("save", withFs(() => fs.updateDoc(real(r), realData(d))));
+const deleteDoc = r => track("save", withFs(() => fs.deleteDoc(real(r))));
+const getDoc = r => authReady.then(() => fs.getDoc(real(r)));
+// Listeners wait until the sign-in is known (as before); the returned function also cancels one not started yet.
+function onSnapshot(r, ...a) {
+  if (fs && authKnown) return fs.onSnapshot(real(r), ...a);
+  let off = false, u = null;
+  authReady.then(() => { if (!off) u = fs.onSnapshot(real(r), ...a); });
+  return () => { off = true; u?.(); };
+}
+const signOut = () => withFs(() => A.signOut(auth));
+const signInAnonymously = () => withFs(() => A.signInAnonymously(auth));
+const updateProfile = (...a) => withFs(() => A.updateProfile(...a));
+const googleProvider = () => new A.GoogleAuthProvider();
 
 let me = null;
 let lists = [], unsubLists = null, listsLoaded = false;
@@ -259,6 +278,11 @@ function openList(id) {
   closeList(); setLastList(id);
   cur.id = id; cur.list = lists.find(l => l.id === id) || null;
   if (location.hash !== "#list-" + id) location.hash = "list-" + id;
+  listenList();
+  render();
+}
+function listenList() {
+  const id = cur.id;
   setBusy("items", "on");
   cur.unsubs.push(onSnapshot(doc(db, "lists", id), s => {
     if (!s.exists() && s.metadata?.fromCache) return;
@@ -266,10 +290,9 @@ function openList(id) {
   }, () => { cur.missing = true; setLastList(null); render(); }));
   cur.unsubs.push(onSnapshot(collection(db, "lists", id, "items"), { includeMetadataChanges: true }, s => {
     setBusy("items", s.metadata?.fromCache ? "on" : "off");
-    if (s.empty && s.metadata?.fromCache && !cur.loaded) return;
-    cur.items = s.docs.map(d => ({ id: d.id, ...d.data() })); cur.loaded = true; render();
+    if (s.empty && s.metadata?.fromCache && (!cur.loaded || cur.fromSnap)) return;
+    cur.items = s.docs.map(d => ({ id: d.id, ...d.data() })); cur.loaded = true; cur.fromSnap = false; render();
   }, () => setBusy("items", "off")));
-  render();
 }
 function closeList() { settling.clear(); clearTimeout(settleT); setBusy("items", "off"); cur.unsubs.forEach(u => u()); cur = { id: null, list: null, items: [], unsubs: [], loaded: false }; ui.cartOpen = false; ui.edit = null; ui.settings = false; ui.adding = false; ui.justAdded = []; }
 function goHome() { closeList(); history.replaceState(null, "", location.pathname); render(); }
@@ -529,12 +552,14 @@ function attachSwipe(row, fg, { left, right, hold }) {
 
 /* ---------- account, language, theme ---------- */
 function googleSignIn() {
-  const p = new GoogleAuthProvider();
-  return signInWithPopup(auth, p).catch(e => { if (e.code === "auth/popup-blocked") signInWithRedirect(auth, p); else if (e.code !== "auth/popup-closed-by-user") toast(tr("auth.signInFailed")); });
+  if (!A) return; // the button works once Firebase is there (the busy bar shows meanwhile)
+  const p = googleProvider(), rs = A.browserPopupRedirectResolver;
+  return A.signInWithPopup(auth, p, rs).catch(e => { if (e.code === "auth/popup-blocked") A.signInWithRedirect(auth, p, rs); else if (e.code !== "auth/popup-closed-by-user") toast(tr("auth.signInFailed")); });
 }
 async function saveWithGoogle() {
+  if (!authKnown) return;
   try {
-    const r = await linkWithPopup(me, new GoogleAuthProvider()); me = r.user;
+    const r = await A.linkWithPopup(me, googleProvider(), A.browserPopupRedirectResolver); me = r.user;
     const g = (me.providerData || []).find(p => p?.providerId === "google.com");
     if (g && (g.photoURL || g.displayName)) await updateProfile(me, { photoURL: g.photoURL || me.photoURL, displayName: g.displayName || me.displayName }).catch(() => {});
     toast(tr("auth.saved")); render();
@@ -631,6 +656,7 @@ function render() {
   $("#qadd")?._sync?.();
   document.documentElement.classList.toggle("sheet-open", !!(ui.adding || ui.edit));
   syncOpenCount();
+  if (authKnown && me) saveSnap();
 }
 
 function signInView() {
@@ -975,7 +1001,7 @@ function listView() {
    list document whenever its items change, so the home screen needs no extra reads. */
 let lastCount = {};
 function syncOpenCount() {
-  if (!cur.id || !cur.loaded || !cur.list) return;
+  if (!cur.id || !cur.loaded || !cur.list || cur.fromSnap) return;
   const n = openItems().length;
   if (cur.list.openCount === n || lastCount[cur.id] === n) return;
   lastCount[cur.id] = n;
@@ -1043,15 +1069,78 @@ if ("serviceWorker" in navigator) {
   });
   navigator.serviceWorker.startMessages?.();
 }
+/* ---------- instant start ----------
+   The last screen (who is signed in, the lists, the open list and its items) is kept on the phone, so the
+   next start shows it at once instead of waiting for Firebase and Google's sign-in check. Live data replaces
+   it as soon as it arrives; signing out removes it. */
+const SNAP_KEY = "ct-snap";
+const plainMe = u => ({ uid: u.uid, displayName: u.displayName || "", email: u.email || "", photoURL: u.photoURL || "", isAnonymous: !!u.isAnonymous,
+  providerData: (u.providerData || []).map(p => ({ providerId: p?.providerId || "", photoURL: p?.photoURL || "", displayName: p?.displayName || "" })) });
+function readSnap() { try { const v = JSON.parse(localStorage.getItem(SNAP_KEY) || "null"); return v?.v === 1 && v.me?.uid ? v : null; } catch { return null; } }
+function dropSnap() { clearTimeout(saveSnap.t); try { localStorage.removeItem(SNAP_KEY); } catch {} }
+function saveSnap(now) {
+  clearTimeout(saveSnap.t);
+  if (!now) { saveSnap.t = setTimeout(() => saveSnap(true), 1000); return; }
+  if (!me || !authKnown || !listsLoaded) return;
+  const list = cur.id && cur.list && cur.loaded ? { id: cur.id, list: cur.list, items: cur.items } : null;
+  let text = JSON.stringify({ v: 1, me: plainMe(me), lists, list });
+  if (text.length > 1500000) text = JSON.stringify({ v: 1, me: plainMe(me), lists: lists.map(({ photo, ...l }) => l), list }); // many list photos: leave them out
+  try { localStorage.setItem(SNAP_KEY, text); } catch { dropSnap(); }
+}
+addEventListener("visibilitychange", () => { if (document.hidden && saveSnap.t) saveSnap(true); });
+
+// Until Firebase knows who is signed in, taps that need it wait; the rest (opening a list, the add sheet,
+// ticking, typing) work right away on the copy and are saved once Firebase is there.
+const snap = (() => {
+  const s = readSnap();
+  if (!s || ui.share || /^#join-/.test(location.hash)) return s;
+  me = s.me; lists = s.lists || []; listsLoaded = true;
+  const want = (location.hash.match(/^#list-([a-z0-9]+)$/) || [])[1] || lastListId();
+  if (want && s.list?.id === want) { cur.id = want; cur.list = s.list.list; cur.items = s.list.items || []; cur.loaded = true; cur.fromSnap = true; }
+  else if (want) { cur.id = want; cur.list = lists.find(l => l.id === want) || null; } // its items come with Firebase
+  s.used = true;
+  render();
+  return s;
+})();
+// Never signed in on this device (e.g. opening an invite for the first time): show the sign-in page at once.
+if (!snap) indexedDB.databases?.().then(dbs => {
+  let stored = dbs.some(d => d.name === "firebaseLocalStorageDb");
+  try { stored ||= Object.keys(localStorage).some(k => k.startsWith("firebase:")); } catch {}
+  if (!stored && !authKnown && !me) render();
+}).catch(() => {});
+
+// A pending sign-in by redirect (popup blocked) is finished by the sign-in helper, as before.
+const pendingRedirect = () => { try { return Object.keys(sessionStorage).some(k => k.startsWith("firebase:pendingRedirect")); } catch { return false; } };
 setBusy("auth", "on");
-onAuthStateChanged(auth, async user => {
+fbLoaded = Promise.all(["app", "auth", "firestore"].map(n => import(SDK + "firebase-" + n + ".js"))).then(([FA, FAuth, FS]) => {
+  const fbApp = FA.initializeApp(firebaseConfig);
+  A = FAuth;
+  // Phones used to load Google's sign-in helper (a hidden page from Google, several requests) on every start, before
+  // anything showed. It is only needed to sign in, so it is left out when a Google user is already signed in on this
+  // phone; the sign-in buttons pass it themselves. Guests keep it ("Save with Google" opens a popup).
+  const helper = !snap || snap.me.isAnonymous || pendingRedirect();
+  auth = FAuth.initializeAuth(fbApp, { persistence: [FAuth.indexedDBLocalPersistence, FAuth.browserLocalPersistence, FAuth.browserSessionPersistence],
+    ...(helper ? { popupRedirectResolver: FAuth.browserPopupRedirectResolver } : {}) });
+  // Lists and items are kept on the phone too, so the app opens and works in a supermarket without signal.
+  try { db = FS.initializeFirestore(fbApp, { localCache: FS.persistentLocalCache({ tabManager: FS.persistentMultipleTabManager() }) }); }
+  catch { db = FS.getFirestore(fbApp); }
+  fs = FS;
+  FAuth.onAuthStateChanged(auth, onAuth);
+});
+fbLoaded.catch(() => { setBusy("auth", "off"); if (!me) render(); toast(tr("signin.offline")); });
+
+async function onAuth(user) {
   setBusy("auth", "off");
-  me = user; unsubLists?.(); lists = []; listsLoaded = false;
-  if (!me) { closeList(); render(); return; }
+  const first = !authKnown; authKnown = true; authReady.ok();
+  const same = first && user && snap?.used && snap.me.uid === user.uid; // the copy on screen is this user's: keep it until live data comes
+  me = user; unsubLists?.();
+  if (!same) { lists = []; listsLoaded = false; }
+  if (!me) { dropSnap(); closeList(); render(); return; }
   watchLists();
   const j = location.hash.match(/^#join-([A-Za-z0-9]{6})$/), lm = location.hash.match(/^#list-([a-z0-9]+)$/);
+  if (same && !j) { if (cur.id && !cur.unsubs.length) listenList(); render(); return; } // the list on screen starts syncing; open sheets stay open
   if (j) { try { await joinByCode(j[1]); } catch (e) { history.replaceState(null, "", location.pathname); render(); toast(e.known ? e.message : tr("err.generic")); } }
   else if (lm && !ui.share) openList(lm[1]);
   else if (!ui.share && lastListId()) openList(lastListId()); // open on the list used last, like a tab app
   else render();
-});
+}

@@ -33,6 +33,7 @@ const STORAGE = [
   ["ct-icons", "emojis you picked for items, so they come back on your other lists", "Emojis, die du für Artikel gewählt hast, damit sie auch auf deinen anderen Listen erscheinen"],
   ["ct-cats", "categories you picked for items, so they come back on your other lists", "Kategorien, die du für Artikel gewählt hast, damit sie auch auf deinen anderen Listen erscheinen"],
   ["ct-last", "which list you opened last, so the app starts there", "welche Liste du zuletzt geöffnet hast, damit die App dort startet"],
+  ["ct-snap", "a copy of your lists as last shown (your name, the lists and the open list's items), so the app opens at once; removed when you sign out", "eine Kopie deiner Listen wie zuletzt angezeigt (dein Name, die Listen und die Artikel der offenen Liste), damit die App sofort aufgeht; wird beim Abmelden gelöscht"],
   ["ct-install-off", "that you closed the \u201cinstall as an app\u201d hint", "dass du den Hinweis \u201eals App installieren\u201c geschlossen hast"],
 ];
 

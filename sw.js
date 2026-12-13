@@ -8,11 +8,14 @@
 //   deploy new numbers; old copies are removed as new ones arrive.
 // - Fonts, icons and the Firebase SDK (fixed version in its URL) also come from the
 //   cache. Data requests (Firestore, sign-in) are never touched here.
+// - Everything the page needs (the files it names in <link>/<script>) is fetched into the cache ahead of
+//   time: on install, and when a new deploy arrives, before open pages are told about it. So the first
+//   start after a visit, and the reload after an update, need no network at all.
 
 const CACHE = "cartly-v2"; // a new name drops every old cached file (e.g. after an icon change)
 
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.add("./")).catch(() => {}).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(async c => { await c.add("./"); await warm(c, await (await c.match("./")).text()); }).catch(() => {}).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys()
@@ -47,6 +50,7 @@ async function pageCachedThenRefresh(e) {
     if (!res.ok) return res;
     const fresh = res.clone(), text = await res.clone().text();
     const old = hitCopy ? await hitCopy.text() : null;
+    if (old !== null && old !== text) await warm(cache, text).catch(() => {}); // new deploy: fetch its files first
     await cache.put("./", fresh);
     if (old !== null && old !== text) {
       const list = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
@@ -56,6 +60,19 @@ async function pageCachedThenRefresh(e) {
   });
   if (hit) { e.waitUntil(refresh.catch(() => {})); return hit; }
   return refresh; // first visit: nothing cached yet
+}
+
+// The app's own files and the Firebase SDK that a page names, fetched into the cache if not there yet.
+async function warm(cache, html) {
+  const urls = [...html.matchAll(/<(?:link|script)\b[^>]*?\b(?:href|src)="([^"]+)"/g)].map(m => new URL(m[1].replace(/&amp;/g, "&"), self.registration.scope))
+    .filter(u => FIREBASE_SDK.test(u.href) || (u.origin === location.origin && STATIC_EXT.test(u.pathname) && (u.searchParams.has("v") || u.pathname.includes("/fonts/"))));
+  await Promise.all(urls.map(async u => {
+    if (await cache.match(u.href)) return;
+    const res = await fetch(u.href, { mode: u.origin === location.origin ? "same-origin" : "cors", credentials: "same-origin" }).catch(() => null);
+    if (!res?.ok) return;
+    await cache.put(u.href, res);
+    if (u.searchParams.has("v")) for (const k of await cache.keys()) { const o = new URL(k.url); if (o.pathname === u.pathname && o.href !== u.href) cache.delete(k); }
+  }));
 }
 
 async function cacheFirst(req, pruneOldVersions = false) {

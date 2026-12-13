@@ -43,4 +43,4 @@ Run `python3 tools/bump-version.py` before committing. It gives `style.css`, `ap
 
 ## Testing
 
-`node tools/test/smoke.js` (and `GUEST=1 node tools/test/smoke.js`) runs the app against a fake Firebase with Playwright. `node tools/make-images.js` redraws the icons and link preview from `cartly-icon.svg`.
+`node tools/test/smoke.js` (and `GUEST=1 node tools/test/smoke.js`, `node tools/test/instant.js` for the instant start) runs the app against a fake Firebase with Playwright. `node tools/make-images.js` redraws the icons and link preview from `cartly-icon.svg`.
