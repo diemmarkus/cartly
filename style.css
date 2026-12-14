@@ -144,8 +144,13 @@ html.sheet-open,html.sheet-open body{overflow:hidden}
 @keyframes sheet-up{from{transform:translateY(40%);opacity:.4}}
 .qadd{font-size:17px;min-height:50px}
 .preview{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 2px}
-.just{line-height:1.4}
-.sugs{display:flex;flex-wrap:wrap;gap:6px}
+.preview:empty{display:none}
+/* Suggestions: one line that scrolls sideways, so the sheet stays short above the keyboard */
+.sugs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px;overscroll-behavior-x:contain}
+.sugs::-webkit-scrollbar{display:none}
+.sugs .chip{flex:none;white-space:nowrap}
+.sugs:empty{display:none}
+.sheet.add{gap:10px}
 .sugs .lbl{width:100%;margin-top:4px}
 .chip{display:inline-flex;align-items:center;gap:4px;padding:6px 12px;min-height:38px;border-radius:99px;background:var(--accent-soft);border:none;font-size:14px;font-weight:500;color:var(--ink)}
 .icon-picks{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}

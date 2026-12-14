@@ -1,7 +1,7 @@
-import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=40";
-import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=40";
-import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=40";
-import { legalDoc } from "./legal.js?v=40";
+import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=41";
+import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=41";
+import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=41";
+import { legalDoc } from "./legal.js?v=41";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -809,7 +809,6 @@ function addSheet(l) {
     ui.addCatOpen ? h("div", { class: "cat-pick" }, h("label", {}, tr("edit.aisle"), ...catField("acat", ui.addCat || (() => { const m = parseEntry($("#qadd")?.value || ""); return m.name ? catFor(m.name, recentFor(m.name)) : ""; })())),
       h("button", { type: "button", class: "primary", onclick: () => { const v = catFromInput($("#acat")?.value); if (v) ui.addCat = v; ui.addCatOpen = false; render(); $("#qadd")?.focus(); } }, "OK")) : null,
     ui.addPicker ? iconPicker(ui.addIcon || (() => { const m = parseEntry($("#qadd")?.value || ""); return m.name ? iconFor(m.name, recentFor(m.name)) : ""; })(), ic => { ui.addIcon = ic; ui.addPicker = false; render(); $("#qadd")?.focus(); }) : null,
-    ui.justAdded?.length ? h("p", { class: "muted small just" }, tr("add.just") + " ", ui.justAdded.slice(-6).join(", ")) : null,
     sugBox);
   return h("div", { class: "sheet-wrap" + (ui.addAnim ? " anim" : ""), onclick: e => { if (e.target === e.currentTarget) close(); } }, form);
 }
