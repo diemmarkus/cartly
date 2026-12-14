@@ -334,6 +334,10 @@ html{scrollbar-gutter:stable}
 /* Add sheet: a lighter shade, so the list behind stays readable; the item just added flashes once */
 #addhost .sheet-wrap{background:rgba(0,0,0,.28)}
 .swipe.item.fresh .item-fg{animation:fresh 1.4s ease-out both}
+/* New-list sheet: name first, joining by code below a thin line */
+.sheet.newlist form:not(.sheet-head){margin-top:10px}
+.sheet.newlist .join-row{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.sheet.newlist .sheet-head + .join-row{margin-top:10px;padding-top:0;border-top:none}
 
 /* Lists: swipe a row left to archive it (or, in the archive, to bring it back). Rows run edge to edge like item rows. */
 .lists-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:24px}

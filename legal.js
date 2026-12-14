@@ -76,7 +76,7 @@ function privacy(l) {
       { h: "Kurz gesagt", p: ["Cartly speichert nur, was für eure gemeinsamen Einkaufslisten nötig ist. Kein Tracking, keine Analyse-Tools, keine Werbung, kein Verkauf von Daten."] },
       { h: "Welche Daten wir verarbeiten", p: [
         "Konto: Wenn du dich mit Google anmeldest, erhalten wir deinen Namen, deine E-Mail-Adresse, dein Profilbild und eine technische Nutzer-ID von Google. Als Gast speichern wir nur den Vornamen, den du eingibst, und eine anonyme Nutzer-ID.",
-        "Listen: Listenname, Listencode, die Namen der Mitglieder sowie die Einträge (Artikel, Menge, Kategorie, wer ihn hinzugefügt und wer ihn abgehakt hat) und häufig gekaufte Artikel als Vorschläge.",
+        "Listen: Listenname, Listencode, die Namen der Mitglieder sowie die Einträge (Artikel, Menge, Kategorie, wer ihn hinzugefügt und wer ihn abgehakt hat), häufig gekaufte Artikel als Vorschläge und selbst gewählte Emojis für Artikel.",
         "Alle Mitglieder einer Liste sehen diese Daten, einschließlich deines Namens. Wer den Einladungslink oder Listencode hat, kann der Liste beitreten.",
       ] },
       { h: "Zweck und Rechtsgrundlage", p: [
@@ -108,7 +108,7 @@ function privacy(l) {
       { h: "In short", p: ["Cartly stores only what it needs for your shared grocery lists. No tracking, no analytics, no ads, and no selling of data."] },
       { h: "What data we process", p: [
         "Account: if you sign in with Google, we receive your name, email address, profile picture and a technical user ID from Google. As a guest, we only store the first name you enter and an anonymous user ID.",
-        "Lists: list name, list code, the names of its members, plus the items (name, quantity, category, who added and who ticked them) and frequently bought items as suggestions.",
+        "Lists: list name, list code, the names of its members, plus the items (name, quantity, category, who added and who ticked them), frequently bought items as suggestions and emojis picked for items.",
         "Everyone on a list can see its data, including your name. Anyone with the invite link or list code can join the list.",
       ] },
       { h: "Purpose and legal basis", p: [
