@@ -57,7 +57,7 @@ fs.mkdirSync(OUT, { recursive: true });
     await p.click(".list-row:has-text('DieLängste')"); await p.waitForTimeout(500); await shot("list-longname");
     ok("long list name stays inside the list header", await fits(".list-title") && (await p.evaluate(() => document.documentElement.scrollWidth)) <= 390);
     await p.evaluate(n => { const l = window.__store.get("lists/l2"); window.__store.set("lists/l2", { ...l, name: n }); window.__fire(); }, old);
-    await p.evaluate(() => document.querySelector(".tab:last-child, .tabbar .tab:last-of-type")?.click()); await p.waitForTimeout(400); }
+    await p.click(".tab[data-tab=lists]"); await p.waitForTimeout(600); }
 
   // Archive (per person, like MoneTrip): swipe a list left, it moves behind the archive button; swipe left there brings it back.
   const swipeLeft = async txt => { const bb = await p.locator(".list-swipe", { hasText: txt }).boundingBox();
