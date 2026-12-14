@@ -55,6 +55,7 @@ fs.mkdirSync(OUT, { recursive: true });
     const fits = sel => p.$$eval(sel, els => els.every(e => { const r = e.getBoundingClientRect(), c = e.closest(".panel,.top,header,#app").getBoundingClientRect(); return r.right <= c.right + 0.5 && r.left >= c.left - 0.5; }));
     ok("long list name stays inside its row", await fits(".list-row .list-name") && (await p.evaluate(() => document.documentElement.scrollWidth)) <= 390);
     await p.click(".list-row:has-text('DieLängste')"); await p.waitForTimeout(500); await shot("list-longname");
+    ok("share card has no settings button, just code and share", (await p.$$(".invite .icon-btn")).length === 1);
     ok("long list name stays inside the list header", await fits(".list-title") && (await p.evaluate(() => document.documentElement.scrollWidth)) <= 390);
     await p.evaluate(n => { const l = window.__store.get("lists/l2"); window.__store.set("lists/l2", { ...l, name: n }); window.__fire(); }, old);
     await p.click(".tab[data-tab=lists]"); await p.waitForTimeout(600); }
@@ -237,7 +238,7 @@ fs.mkdirSync(OUT, { recursive: true });
     ok("emoji picked on another list is used for the same word", (await p.textContent("#addpreview .ico-btn")) === "🥗");
     await p.click(".sheet-head .x"); await p.waitForTimeout(200);
 
-    // The title opens the list settings (same as ⋯); tapping it again closes them
+    // The title opens the list settings; tapping it again closes them
     await p.click(".list-title"); await p.waitForTimeout(200);
     ok("title opens list settings right under the title", await p.evaluate(() => { const s = document.getElementById("settings"), i = document.getElementById("items"); return !!s && !!(s.compareDocumentPosition(i) & Node.DOCUMENT_POSITION_FOLLOWING); }));
     await shot("settings-top");
