@@ -118,6 +118,17 @@ fs.mkdirSync(OUT, { recursive: true });
     await p.press("#qadd", "Enter"); await p.waitForTimeout(1200);
     const got = await p.evaluate(() => [...window.__store].filter(([k]) => k.startsWith("lists/l1/items/")).map(([, v]) => v));
     ok("comma list adds three items", ["Bananen", "Mehl", "Senf"].every(n => got.some(v => v.name === n)) && got.find(v => v.name === "Mehl").qty === "1,5kg");
+    // Keyboard stays up: the field is never rebuilt and keeps focus (Enter and the Add button);
+    // the list behind scrolls so the new item sits above the sheet. A short viewport stands in for the open keyboard.
+    await p.setViewportSize({ width: 390, height: 520 }); await p.waitForTimeout(100);
+    await p.evaluate(() => { window.__qadd = document.getElementById("qadd"); });
+    for (const n of ["Zahnpasta", "Zucchini"]) { await p.fill("#qadd", n); await p.keyboard.press("Enter"); await p.waitForTimeout(700); }
+    await p.fill("#qadd", "Joghurt"); await p.click(".sheet.add button[type=submit]"); await p.waitForTimeout(700);
+    ok("field keeps focus and is never rebuilt", await p.evaluate(() => document.activeElement === window.__qadd && window.__qadd.isConnected && window.__qadd.value === ""));
+    const seen = await p.evaluate(() => { const row = [...document.querySelectorAll("#app .swipe.item")].find(r => r.textContent.includes("Joghurt")), top = document.querySelector("#addhost .sheet").getBoundingClientRect().top, r = row?.getBoundingClientRect(); return row && r.top >= 0 && r.bottom <= top + 1 && row.classList.contains("fresh"); });
+    ok("list scrolls so the new item shows above the sheet", seen);
+    await shot("add-reveal");
+    await p.setViewportSize({ width: 390, height: 844 });
     await p.click(".sheet-head .x"); await p.waitForTimeout(300);
 
     // Tick off, then clear the cart
