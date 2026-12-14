@@ -35,6 +35,8 @@ const DICT = {
     "signin.guestFailed": "Couldn't join as a guest ({code}).",
     listCode: "List code", joinList: "Join",
 
+    "arch.archive": "Archive", "arch.restore": "Restore", "arch.done": "{name} archived", "arch.restored": "{name} is back in your lists", "arch.failed": "That didn't work. Try again.",
+    "arch.show": "Show archived lists", "arch.hide": "Back to your lists", "arch.title": "Archived lists", "arch.hint": "Only hidden for you. Swipe ← to put a list back.", "arch.allArchived": "All your lists are archived. Tap the archive button to see them.",
     "home.yourLists": "Your lists", "home.people": { one: "Just you", other: "{n} people" },
     "home.empty": "No lists yet. Tap here to create one.",
     "home.emptyGuest": "No lists yet. Tap here to join one with its code.",
@@ -103,6 +105,8 @@ const DICT = {
     "signin.guestFailed": "Beitritt als Gast hat nicht geklappt ({code}).",
     listCode: "Listencode", joinList: "Beitreten",
 
+    "arch.archive": "Archivieren", "arch.restore": "Zurückholen", "arch.done": "{name} archiviert", "arch.restored": "{name} ist wieder bei deinen Listen", "arch.failed": "Das hat nicht geklappt. Bitte nochmal versuchen.",
+    "arch.show": "Archivierte Listen zeigen", "arch.hide": "Zurück zu deinen Listen", "arch.title": "Archiv", "arch.hint": "Nur für dich ausgeblendet. ← wischen holt eine Liste zurück.", "arch.allArchived": "Alle deine Listen sind archiviert. Tipp auf das Archiv-Symbol, um sie zu sehen.",
     "home.yourLists": "Deine Listen", "home.people": { one: "Nur du", other: "{n} Personen" },
     "home.empty": "Noch keine Listen. Tipp hier, um eine anzulegen.",
     "home.emptyGuest": "Noch keine Listen. Tipp hier, um einer mit Code beizutreten.",

@@ -48,6 +48,21 @@ fs.mkdirSync(OUT, { recursive: true });
   await p.click(".install-card button.primary"); await p.waitForTimeout(200);
   ok("install button opens the prompt, card goes away", await p.evaluate(() => window.__prompted) && !(await p.$(".install-card")));
 
+  // Archive (per person, like MoneTrip): swipe a list left, it moves behind the archive button; swipe left there brings it back.
+  const swipeLeft = async txt => { const bb = await p.locator(".list-swipe", { hasText: txt }).boundingBox();
+    await p.mouse.move(bb.x + bb.width - 30, bb.y + bb.height / 2); await p.mouse.down();
+    for (let i = 1; i <= 10; i++) await p.mouse.move(bb.x + bb.width - 30 - i * 25, bb.y + bb.height / 2);
+    await p.mouse.up(); await p.waitForTimeout(600); };
+  ok("no archive button while nothing is archived", !(await p.$(".arch-btn")));
+  await swipeLeft("Party Saturday");
+  ok("swipe left archives the list for me only", (await p.$$(".list-row")).length === 1 && (await p.evaluate(() => window.__store.get("lists/l2").archivedBy)).join() === "u1" && /1/.test(await p.textContent(".arch-btn b")));
+  await shot("home-archived");
+  await p.click(".arch-btn"); await p.waitForTimeout(200);
+  ok("archive button shows archived lists", (await p.$$(".list-row")).length === 1 && /Party Saturday/.test(await p.textContent(".lists")) && !(await p.$("#newname")));
+  await shot("archive");
+  await swipeLeft("Party Saturday");
+  ok("swipe left in the archive restores it, back to your lists", (await p.$$(".list-row")).length === 2 && !(await p.$(".arch-btn")) && (await p.evaluate(() => window.__store.get("lists/l2").archivedBy)).length === 0);
+
   await p.click(".list-row >> text=Family"); await p.waitForTimeout(500);
   await shot("list");
   ok("short list is flat, without aisle headings", (await p.$$(".aisle.flat")).length === 1 && !(await p.$(".aisle h3")) && (await p.$$(".items .swipe")).length === 2);
