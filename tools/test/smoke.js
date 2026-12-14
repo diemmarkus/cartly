@@ -62,7 +62,7 @@ fs.mkdirSync(OUT, { recursive: true });
     await p.keyboard.press("Enter"); await p.waitForTimeout(500);
     await p.fill("#qadd", "Hafermilch"); await p.keyboard.press("Enter"); await p.waitForTimeout(500);
     await p.click(".sugs .chip >> text=Kaffee"); await p.waitForTimeout(500);
-    ok("sheet stays open and shows what was added", await p.$(".sheet.add") !== null && /Milch.*Hafermilch.*Kaffee/.test(await p.textContent(".just")));
+    ok("sheet stays open, suggestions on one line", await p.$(".sheet.add") !== null && await p.$eval(".sugs", e => new Set([...e.children].map(c => c.offsetTop)).size <= 1));
     await shot("add-sheet-after");
     await p.click(".sheet-head .x"); await p.waitForTimeout(300);
     const names = await p.$$eval(".items .item-name", es => es.map(e => e.textContent));
