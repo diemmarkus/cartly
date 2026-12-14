@@ -1,7 +1,7 @@
-import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=43";
-import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=43";
-import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=43";
-import { legalDoc } from "./legal.js?v=43";
+import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=44";
+import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=44";
+import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=44";
+import { legalDoc } from "./legal.js?v=44";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -43,6 +43,7 @@ const query = (c, ...w) => fs.query(real(c), ...w);
 const where = (...a) => fs.where(...a);
 const deleteField = () => fs ? fs.deleteField() : { sentinel: "deleteField", a: [] };
 const arrayUnion = (...a) => fs ? fs.arrayUnion(...a) : { sentinel: "arrayUnion", a };
+const arrayRemove = (...a) => fs ? fs.arrayRemove(...a) : { sentinel: "arrayRemove", a };
 const realData = d => d && Object.fromEntries(Object.entries(d).map(([k, v]) => [k, v?.sentinel ? fs[v.sentinel](...v.a) : v]));
 const withFs = fn => fs ? fn() : fbLoaded.then(fn);
 const setDoc = (r, d, o) => track("save", withFs(() => o ? fs.setDoc(real(r), realData(d), o) : fs.setDoc(real(r), realData(d))));
@@ -136,6 +137,7 @@ const IC = {
   plus: '<path d="M12 6v12M6 12h12"/>',
   minus: '<path d="M6 12h12"/>',
   chevron: '<path d="M9 5.5l6.5 6.5L9 18.5"/>',
+  archive: '<rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V9M10 13h4"/>',
   basket: '<path d="M3.5 9.5h17l-1.6 8.3a2.5 2.5 0 0 1-2.5 2h-8.8a2.5 2.5 0 0 1-2.5-2z"/><path d="M8 9.5l3-5.5M16 9.5l-3-5.5"/>',
 };
 function icon(name, size = 20, sw = 2) {
@@ -159,22 +161,24 @@ function watchLists() {
     if (!cur.id) render();
   }, () => { setBusy("lists", "off"); toast(tr("err.loadLists")); });
 }
-/* ---------- tabs (like Stonks): List · + · Lists ----------
-   "List" is the list you used last (remembered on this device), "Lists" is the overview with
-   create/join. The raised + adds to the current list. Swipe sideways to switch tabs. */
+/* ---------- tabs: Lists · + · List ----------
+   "Lists" is the overview with create/join, "List" is the list you used last (remembered on this
+   device). They work like a navigation stack: opening a list slides it in from the right over the
+   overview, going back slides it out to the right again. The raised + adds to the current list.
+   Swipe sideways to switch (finger to the left opens the list, to the right goes back). */
 const LAST_KEY = "ct-last";
 const lastListId = () => { try { return localStorage.getItem(LAST_KEY) || null; } catch { return null; } };
 const setLastList = id => { try { id ? localStorage.setItem(LAST_KEY, id) : localStorage.removeItem(LAST_KEY); } catch {} };
 const lastList = () => { const id = lastListId(); return id && (!listsLoaded || lists.some(l => l.id === id)) ? id : null; };
-let tabAnim = null; // "left" | "right": where the next view slides in from
-function goTab(tab, from) {
-  if (tab === "list") { const id = cur.id || lastList(); if (!id) return; tabAnim = from || "left"; if (cur.id !== id) openList(id); else render(); }
-  else { if (!cur.id) return; tabAnim = from || "right"; goHome(); }
+let navAnim = null; // "push" (a list opens) | "pop" (back to Lists): played by the next render()
+function goTab(tab) {
+  if (tab === "list") { const id = cur.id || lastList(); if (!id) return; if (cur.id !== id) openList(id); }
+  else { if (!cur.id) return; goHome(); }
 }
 function plusAction() {
   if (cur.id) return openAdd();
   const id = lastList();
-  if (id) { tabAnim = "left"; openList(id); openAdd(); return; }
+  if (id) { openList(id); openAdd(); return; }
   const f = $("#newname") || $("#jcode"); f?.focus(); f?.scrollIntoView({ block: "center", behavior: "smooth" });
 }
 const TAB_LIST = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg>';
@@ -189,9 +193,9 @@ function tabbar() {
   const plus = h("button", { class: "tab tab--add", "data-tab": "add", "aria-label": tr("add.title"), "aria-current": ui.adding ? "page" : null, onclick: plusAction }, h("span", { class: "tab__plus" }));
   plus.querySelector(".tab__plus").innerHTML = TAB_PLUS;
   return h("nav", { class: "tabbar", id: "tabbar", "aria-label": tr("tab.nav") },
-    tab("list", lname, TAB_LIST, !!cur.id, () => goTab("list"), !lid),
+    tab("lists", tr("tab.lists"), TAB_LISTS, !cur.id, () => goTab("lists")),
     plus,
-    tab("lists", tr("tab.lists"), TAB_LISTS, !cur.id, () => goTab("lists")));
+    tab("list", lname, TAB_LIST, !!cur.id, () => goTab("list"), !lid));
 }
 // Swipe sideways between the two tabs — not on item rows (they swipe to delete/edit), inputs, sheets or menus.
 let tswipe = null;
@@ -204,8 +208,8 @@ document.addEventListener("touchstart", e => {
 document.addEventListener("touchend", e => {
   if (!tswipe) return; const t = e.changedTouches[0], dx = t.clientX - tswipe.x, dy = t.clientY - tswipe.y, dt = Date.now() - tswipe.t; tswipe = null;
   if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.5 || dt > 700) return;
-  if (dx < 0 && cur.id) goTab("lists", "right");       // finger to the left → the tab on the right
-  else if (dx > 0 && !cur.id) goTab("list", "left");
+  if (dx < 0 && !cur.id) goTab("list");       // finger to the left → the tab on the right (the list)
+  else if (dx > 0 && cur.id) goTab("lists");  // finger to the right → back to Lists
 }, { passive: true });
 
 /* ---------- people on a list ----------
@@ -274,7 +278,9 @@ function listAvatar(l, cls = "list-ico") {
   return h("span", { class: cls + " blank", "aria-hidden": "true" }, iconEl("basket", "", cls === "list-ico" ? 28 : 22, 1.8));
 }
 
-function openList(id) {
+// anim: false when the app starts on a list (nothing to slide from)
+function openList(id, anim = true) {
+  if (anim && !cur.id && me) { navAnim = "push"; homeScroll = scrollY; }
   closeList(); setLastList(id);
   cur.id = id; cur.list = lists.find(l => l.id === id) || null;
   if (location.hash !== "#list-" + id) location.hash = "list-" + id;
@@ -295,7 +301,7 @@ function listenList() {
   }, () => setBusy("items", "off")));
 }
 function closeList() { settling.clear(); clearTimeout(settleT); setBusy("items", "off"); cur.unsubs.forEach(u => u()); cur = { id: null, list: null, items: [], unsubs: [], loaded: false }; ui.cartOpen = false; ui.edit = null; ui.settings = false; ui.adding = false; ui.justAdded = []; }
-function goHome() { closeList(); history.replaceState(null, "", location.pathname); render(); }
+function goHome() { if (cur.id) navAnim = "pop"; closeList(); history.replaceState(null, "", location.pathname); render(); }
 
 async function createList(name) {
   let code = refCode();
@@ -644,12 +650,38 @@ function legalFooter() {
 }
 addEventListener("hashchange", () => { const l = legalHash(); if (l !== ui.legal) { ui.legal = l; render(); } });
 
+/* ---------- page transitions (navigation stack) ----------
+   The old page is moved (not copied: images stay decoded) into a fixed layer, then the new page is drawn
+   into #app as usual. Push: the new page slides in from the right over the old one, which drifts left and
+   dims. Pop: the old page slides out to the right and uncovers Lists, which drifts back in from the left.
+   Only transform/opacity animate, so phones run it on the compositor. Classes are on #app itself, so
+   redraws during the slide (live updates arrive right after a list opens) don't restart it. */
+let homeScroll = 0, navEnd = null;
+function navGhost() {
+  const page = h("div", { class: "wrap", style: `transform:translateY(${-scrollY}px)` });
+  page.append(...app.childNodes);
+  page.querySelectorAll("[id]").forEach(e => e.removeAttribute("id")); // the new page reuses the ids
+  return h("div", { class: "nav-ghost", "aria-hidden": "true", inert: "" }, page);
+}
+function navPlay(anim, ghost) {
+  ghost.classList.add(anim); document.body.append(ghost);
+  app.classList.add("nav-" + anim);
+  const end = e => { if (e.target === app) done(); };
+  const done = () => { clearTimeout(t); app.removeEventListener("animationend", end); ghost.remove(); app.classList.remove("nav-push", "nav-pop"); if (navEnd === done) navEnd = null; };
+  const t = setTimeout(done, 450);
+  app.addEventListener("animationend", end);
+  navEnd = done;
+}
+
 /* ---------- views ---------- */
 function render() {
   if (drag) { drag.pending = true; return; } // never rebuild the page under a finger that is dragging a row
   const ae = document.activeElement?.id, saved = {};
   for (const el of document.querySelectorAll("#app input[id],#app select[id],#addhost input[id]")) saved[el.id] = el.value;
   const tabs = me && !ui.legal && !ui.share;
+  const nav = navAnim; navAnim = null;
+  if (nav) navEnd?.();
+  const ghost = nav && app.firstChild && !matchMedia("(prefers-reduced-motion: reduce)").matches ? navGhost() : null;
   app.replaceChildren(...[...(ui.legal ? legalView(ui.legal) : !me ? signInView() : cur.id ? listView() : ui.share ? shareView() : homeView()), legalFooter()].filter(Boolean));
   // The tab bar lives outside #app and is updated in place, so it never gets rebuilt or caught in page animations.
   const navHost = $("#navhost") || document.body.appendChild(h("div", { id: "navhost" }));
@@ -657,15 +689,7 @@ function render() {
   else navHost.replaceChildren();
   syncAddSheet();
   document.body.classList.toggle("has-tabbar", !!tabs);
-  // The slide-in plays once per tab switch only. (The class used to stay on #app, so every redraw, e.g. ticking
-  // an item, replayed the slide on the new rows and the page wiggled sideways.)
-  clearTimeout(render.slideT);
-  app.classList.remove("tab-in");
-  if (tabAnim && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    app.dataset.enter = tabAnim; void app.offsetWidth; app.classList.add("tab-in");
-    render.slideT = setTimeout(() => app.classList.remove("tab-in"), 300);
-  }
-  tabAnim = null;
+  if (nav) { scrollTo(0, nav === "pop" ? homeScroll : 0); if (ghost) navPlay(nav, ghost); }
   const sp = document.getElementById("splash");
   if (sp && !sp.classList.contains("done")) { sp.classList.add("done"); setTimeout(() => sp.remove(), 400); }
   // Typed values survive a redraw (live updates redraw everything); inputs new on screen keep their defaults.
@@ -707,6 +731,20 @@ function signInView() {
     ...(code ? [guest, google] : [google, guest])];
 }
 
+/* ---------- archive (per person: archivedBy: [uid] on the list, like MoneTrip) ---------- */
+const ARCH_SEEN = "ct-arch-seen";
+const isArchived = l => (l.archivedBy || []).includes(me?.uid);
+async function setArchived(l, on) {
+  // Show it at once; the snapshot confirms.
+  const was = l.archivedBy || [];
+  l.archivedBy = on ? [...new Set([...was, me.uid])] : was.filter(u => u !== me.uid);
+  render();
+  try {
+    await updateDoc(doc(db, "lists", l.id), { archivedBy: on ? arrayUnion(me.uid) : arrayRemove(me.uid) });
+    toast(tr(on ? "arch.done" : "arch.restored", { name: l.name }), { label: tr("undo"), run: () => setArchived(l, !on) });
+  } catch { l.archivedBy = was; render(); toast(tr("arch.failed")); }
+}
+
 function homeView() {
   const err = h("p", { class: "err", hidden: true });
   const fail = (e, x) => { err.hidden = false; err.textContent = x.known ? x.message : tr("err.generic"); e.target.querySelector("button[type=submit]").disabled = false; };
@@ -724,22 +762,41 @@ function homeView() {
     } },
     h("label", { class: "grow" }, tr("home.joinCode"), h("input", { id: "jcode", name: "jcode", maxlength: 6, required: true, autocapitalize: "characters", placeholder: "ABC123", class: "code-input" })),
     h("button", { type: "submit" }, tr("joinList")));
-  const rows = lists.map(l => {
+  // Archive (like MoneTrip): per person, archivedBy: [uid] on the list. Swipe a row left to archive it;
+  // the archive button next to "Your lists" shows archived lists, where swiping left brings one back.
+  const archived = lists.filter(isArchived);
+  if (ui.showArchived && !archived.length) ui.showArchived = false;
+  const inArch = !!ui.showArchived, shown = inArch ? archived : lists.filter(l => !isArchived(l));
+  let seen = []; try { seen = JSON.parse(localStorage.getItem(ARCH_SEEN) || "[]"); } catch {}
+  const unseen = archived.filter(l => !seen.includes(l.id)).length;
+  const archLabel = tr(inArch ? "arch.hide" : "arch.show");
+  const archBtn = archived.length ? h("button", { type: "button", class: "ghost arch-btn" + (inArch ? " on" : ""), "aria-pressed": String(inArch), title: archLabel, "aria-label": archLabel,
+      onclick: () => {
+        ui.showArchived = !inArch;
+        if (ui.showArchived) try { localStorage.setItem(ARCH_SEEN, JSON.stringify(archived.map(l => l.id))); } catch {}
+        render();
+      } }, iconEl("archive", "", 20), !inArch && unseen ? h("b", { text: String(unseen) }) : null) : null;
+  const rows = shown.map(l => {
     const open = l.openCount;
-    return h("button", { class: "list-row", onclick: () => openList(l.id) },
+    const fg = h("button", { class: "list-row", onclick: () => openList(l.id) },
       listAvatar(l),
       h("span", { class: "grow" }, h("b", { text: l.name }), h("br"),
         h("span", { class: "list-people" }, peopleStack(l), h("span", { class: "muted small", text: tr("home.people", { n: (l.memberUids || []).length }) }))),
       open > 0 ? h("span", { class: "pill", text: String(open) }) : null,
       iconEl("chevron", "chev", 18));
+    const row = h("div", { class: "swipe list-swipe" }, h("div", { class: "swipe-bg left", "aria-hidden": "true", text: tr(inArch ? "arch.restore" : "arch.archive") }), fg);
+    attachSwipe(row, fg, { left: () => setArchived(l, !inArch), right: null });
+    return row;
   });
-  return [brand(), installCard(),
+  const back = () => { ui.showArchived = false; render(); scrollTo(0, 0); };
+  return [brand(inArch ? back : undefined), inArch ? null : installCard(),
     h("section", { class: "panel" },
-      h("h3", { text: tr("home.yourLists") }),
+      h("div", { class: "lists-head" }, h("h3", { text: tr(inArch ? "arch.title" : "home.yourLists") }), archBtn),
+      inArch ? h("p", { class: "muted small", text: tr("arch.hint") }) : null,
       !listsLoaded ? h("p", { class: "muted", text: tr("loading") })
         : rows.length ? h("div", { class: "lists" }, rows)
-        : h("p", { class: "muted", text: me.isAnonymous ? tr("home.emptyGuest") : tr("home.empty") })),
-    h("section", { class: "panel" }, create, join, err)];
+        : h("p", { class: "muted", text: archived.length ? tr("arch.allArchived") : me.isAnonymous ? tr("home.emptyGuest") : tr("home.empty") })),
+    inArch ? null : h("section", { class: "panel" }, create, join, err)];
 }
 
 // A plain count above 1 ("3") gets − and + beside it; other amounts ("500g") just show.
@@ -1157,7 +1214,7 @@ async function onAuth(user) {
   const j = location.hash.match(/^#join-([A-Za-z0-9]{6})$/), lm = location.hash.match(/^#list-([a-z0-9]+)$/);
   if (same && !j) { if (cur.id && !cur.unsubs.length) listenList(); render(); return; } // the list on screen starts syncing; open sheets stay open
   if (j) { try { await joinByCode(j[1]); } catch (e) { history.replaceState(null, "", location.pathname); render(); toast(e.known ? e.message : tr("err.generic")); } }
-  else if (lm && !ui.share) openList(lm[1]);
-  else if (!ui.share && lastListId()) openList(lastListId()); // open on the list used last, like a tab app
+  else if (lm && !ui.share) openList(lm[1], false);
+  else if (!ui.share && lastListId()) openList(lastListId(), false); // open on the list used last, like a tab app
   else render();
 }

@@ -225,13 +225,26 @@ body.has-tabbar .toast{bottom:calc(var(--tabbar-h) + 22px + env(safe-area-inset-
   .tabbar{left:50%;right:auto;bottom:18px;transform:translateX(-50%);width:360px;height:var(--tabbar-h);padding-bottom:0;border:1px solid var(--line);border-radius:999px;box-shadow:0 12px 32px rgba(20,10,40,.16)}
 }
 html.sheet-open .tabbar{visibility:hidden}
-/* Switching tabs slides the new page in from the side it lives on */
+/* Navigation stack: a list slides in from the right over Lists (push) and back out to the right (pop).
+   .nav-ghost holds the page being left; only transform/opacity animate. */
+.nav-ghost{position:fixed;inset:0;overflow:hidden;pointer-events:none;background:var(--bg)}
+.nav-ghost.push{z-index:0}
+.nav-ghost.pop{z-index:2;box-shadow:-8px 0 24px rgba(20,10,40,.14)}
+.nav-ghost::after{content:"";position:absolute;inset:0;background:#000;opacity:0}
+#app.nav-push,#app.nav-pop{position:relative;z-index:1;background:var(--bg);min-height:100dvh;will-change:transform}
+#app.nav-push{box-shadow:-8px 0 24px rgba(20,10,40,.14)}
 @media (prefers-reduced-motion:no-preference){
-  #app.tab-in[data-enter="left"]>*{animation:tab-from-left .24s cubic-bezier(.2,.8,.2,1)}
-  #app.tab-in[data-enter="right"]>*{animation:tab-from-right .24s cubic-bezier(.2,.8,.2,1)}
+  #app.nav-push{animation:nav-in-right .32s cubic-bezier(.2,.8,.2,1) both}
+  .nav-ghost.push{animation:nav-drift-left .32s cubic-bezier(.2,.8,.2,1) both}
+  .nav-ghost.push::after{animation:nav-dim .32s ease both}
+  .nav-ghost.pop{animation:nav-out-right .28s cubic-bezier(.4,0,.6,1) both}
+  #app.nav-pop{animation:nav-from-left .28s cubic-bezier(.4,0,.6,1) both}
 }
-@keyframes tab-from-left{from{transform:translateX(-28px);opacity:.3}}
-@keyframes tab-from-right{from{transform:translateX(28px);opacity:.3}}
+@keyframes nav-in-right{from{transform:translateX(100vw)}to{transform:none}}
+@keyframes nav-drift-left{to{transform:translateX(-28vw)}}
+@keyframes nav-dim{to{opacity:.12}}
+@keyframes nav-out-right{to{transform:translateX(100vw)}}
+@keyframes nav-from-left{from{transform:translateX(-28vw)}to{transform:none}}
 
 /* Emoji picker (add + edit sheets) */
 .icon-picker{display:flex;flex-direction:column;gap:8px}
@@ -320,3 +333,14 @@ html{scrollbar-gutter:stable}
 /* Add sheet: a lighter shade, so the list behind stays readable; the item just added flashes once */
 #addhost .sheet-wrap{background:rgba(0,0,0,.28)}
 .swipe.item.fresh .item-fg{animation:fresh 1.4s ease-out both}
+
+/* Lists: swipe a row left to archive it (or, in the archive, to bring it back). Rows run edge to edge like item rows. */
+.lists-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:24px}
+.list-swipe{margin:0 -16px;border-top:none}
+.list-swipe+.list-swipe::after{content:"";position:absolute;top:0;left:16px;right:16px;border-top:1px solid var(--line);z-index:2;pointer-events:none}
+.list-swipe .list-row{width:100%;border-top:none;padding-left:18px;padding-right:18px;background:var(--surface);position:relative;z-index:1;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.list-swipe .swipe-bg.left{background:var(--accent-text);color:var(--surface)}
+@media (prefers-reduced-motion:no-preference){.list-swipe .list-row{transition:transform .2s ease}.list-swipe .list-row.dragging{transition:none}}
+.arch-btn{position:relative;display:grid;place-items:center;width:36px;height:36px;padding:0;margin:-8px -6px -8px 0;border-radius:50%;color:var(--muted)}
+.arch-btn.on{background:var(--accent);color:var(--accent-ink)}
+.arch-btn b{position:absolute;top:0;right:-2px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--accent);color:var(--accent-ink);font:700 10px/16px var(--body)}
