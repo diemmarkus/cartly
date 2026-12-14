@@ -1,7 +1,7 @@
-import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=41";
-import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=41";
-import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=41";
-import { legalDoc } from "./legal.js?v=41";
+import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=43";
+import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=43";
+import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=43";
+import { legalDoc } from "./legal.js?v=43";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -710,7 +710,7 @@ function homeView() {
     const open = l.openCount;
     return h("button", { class: "list-row", onclick: () => openList(l.id) },
       listAvatar(l),
-      h("span", { class: "grow" }, h("b", { text: l.name }), h("br"),
+      h("span", { class: "grow" }, h("b", { class: "list-name", text: l.name }),
         h("span", { class: "list-people" }, peopleStack(l), h("span", { class: "muted small", text: tr("home.people", { n: (l.memberUids || []).length }) }))),
       open > 0 ? h("span", { class: "pill", text: String(open) }) : null,
       iconEl("chevron", "chev", 18));
@@ -1051,7 +1051,7 @@ function shareView() {
       !listsLoaded ? h("p", { class: "muted", text: tr("loading") })
         : lists.length ? h("div", { class: "lists" }, lists.map(l => h("button", { class: "list-row", onclick: () => addSharedTo(l.id) },
             listAvatar(l),
-            h("span", { class: "grow" }, h("b", { text: l.name })),
+            h("span", { class: "grow" }, h("b", { class: "list-name", text: l.name })),
             h("span", { class: "chev", "aria-hidden": "true", text: "+" }))))
         : h("p", { class: "muted", text: me.isAnonymous ? tr("home.emptyGuest") : tr("home.empty") }))];
 }

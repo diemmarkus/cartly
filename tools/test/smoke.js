@@ -47,6 +47,17 @@ fs.mkdirSync(OUT, { recursive: true });
   await shot("home-install");
   await p.click(".install-card button.primary"); await p.waitForTimeout(200);
   ok("install button opens the prompt, card goes away", await p.evaluate(() => window.__prompted) && !(await p.$(".install-card")));
+  // A very long list name without spaces stays inside its row (ellipsis), on Lists and in the list header.
+  { const LONG = "DieLängsteEinkaufslisteDerWeltMitEinemRiesigenNamenOhneLeerzeichen";
+    const old = await p.evaluate(() => window.__store.get("lists/l2").name);
+    await p.evaluate(n => { const l = window.__store.get("lists/l2"); window.__store.set("lists/l2", { ...l, name: n }); window.__fire(); }, LONG);
+    await p.waitForTimeout(300); await shot("home-longname");
+    const fits = sel => p.$$eval(sel, els => els.every(e => { const r = e.getBoundingClientRect(), c = e.closest(".panel,.top,header,#app").getBoundingClientRect(); return r.right <= c.right + 0.5 && r.left >= c.left - 0.5; }));
+    ok("long list name stays inside its row", await fits(".list-row .list-name") && (await p.evaluate(() => document.documentElement.scrollWidth)) <= 390);
+    await p.click(".list-row:has-text('DieLängste')"); await p.waitForTimeout(500); await shot("list-longname");
+    ok("long list name stays inside the list header", await fits(".list-title") && (await p.evaluate(() => document.documentElement.scrollWidth)) <= 390);
+    await p.evaluate(n => { const l = window.__store.get("lists/l2"); window.__store.set("lists/l2", { ...l, name: n }); window.__fire(); }, old);
+    await p.evaluate(() => document.querySelector(".tab:last-child, .tabbar .tab:last-of-type")?.click()); await p.waitForTimeout(400); }
 
   await p.click(".list-row >> text=Family"); await p.waitForTimeout(500);
   await shot("list");
