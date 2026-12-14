@@ -266,7 +266,12 @@ fs.mkdirSync(OUT, { recursive: true });
 
     // Create a list
     await p.click(".tab[data-tab=lists]"); await p.waitForTimeout(200);
-    await p.fill("#newname", "Weekend"); await p.click("form.row button[type=submit]"); await p.waitForTimeout(900);
+    ok("the Lists tab has no create card", !(await p.$("#app #newname")));
+    await p.click(".tab--add"); await p.waitForTimeout(300);
+    ok("+ on the Lists tab opens the new-list sheet", await p.$(".sheet.newlist #newname") !== null && await p.$(".sheet.newlist #jcode") !== null);
+    await shot("newlist-sheet");
+    await p.fill("#newname", "Weekend"); await p.click(".sheet.newlist .sheet-head button[type=submit]"); await p.waitForTimeout(900);
+    ok("sheet closes after creating", !(await p.$(".sheet.newlist")));
     ok("new list opens", (await p.textContent(".list-title")) === "Weekend");
     await shot("empty");
     await p.click(".empty.tappable"); await p.waitForTimeout(300);
@@ -309,14 +314,19 @@ fs.mkdirSync(OUT, { recursive: true });
     await p.click(".tab[data-tab=lists]"); await p.waitForTimeout(100);
     await p.emulateMedia({ reducedMotion: "no-preference" });
     await p.click(".tab--add"); await p.waitForTimeout(400);
-    ok("+ on the Lists tab opens the last list's add sheet", (await p.textContent(".list-title")) === "Weekend" && await p.$(".sheet.add") !== null);
-    await p.click(".sheet-head .x"); await p.waitForTimeout(200);
+    ok("+ on the Lists tab opens the new-list sheet, not the add sheet", await p.$(".sheet.newlist") !== null && !(await p.$(".sheet.add")));
+    await p.click(".sheet-wrap", { position: { x: 10, y: 10 } }); await p.waitForTimeout(200);
+    ok("tapping outside closes the new-list sheet", !(await p.$(".sheet.newlist")));
     // (the fake database starts fresh on reload, so remember a list that exists there)
     await p.evaluate(() => localStorage.setItem("ct-last", "l2"));
     await p.goto("http://ct.local/index.html"); await p.waitForTimeout(800);
     ok("app opens on the last list", (await p.textContent(".list-title").catch(() => "")) === "Party Saturday");
   } else {
-    ok("guest sees no create form", true);
+    await p.click(".tab[data-tab=lists]"); await p.waitForTimeout(300);
+    await p.click(".tab--add"); await p.waitForTimeout(300);
+    ok("guest's + opens join-by-code only", await p.$(".sheet.newlist #jcode") !== null && !(await p.$("#newname")));
+    await shot("guest-join-sheet");
+    await p.click(".sheet.newlist .x"); await p.waitForTimeout(200);
   }
   if (!process.env.GUEST) {
     // Shared from another app (Android share sheet → ./?share_title=…&share_text=…)
