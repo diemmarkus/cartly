@@ -36,10 +36,10 @@ const DICT = {
     listCode: "List code", joinList: "Join",
 
     "home.yourLists": "Your lists", "home.people": { one: "Just you", other: "{n} people" },
-    "home.empty": "No lists yet. Create one below, then share it.",
-    "home.emptyGuest": "No lists yet. Enter a list code below to join one.",
+    "home.empty": "No lists yet. Tap here to create one.",
+    "home.emptyGuest": "No lists yet. Tap here to join one with its code.",
     "home.newList": "New list", "home.newListPh": "e.g. Family, Party Saturday", "home.create": "Create",
-    "home.joinCode": "Join with a code",
+    "home.joinCode": "Or join with a code", "home.joinTitle": "Join a list", "home.listName": "Name",
 
     "list.people": { one: "1 person", other: "{n} people" },
     "list.empty": "The list is empty. Tap + to add something.",
@@ -104,10 +104,10 @@ const DICT = {
     listCode: "Listencode", joinList: "Beitreten",
 
     "home.yourLists": "Deine Listen", "home.people": { one: "Nur du", other: "{n} Personen" },
-    "home.empty": "Noch keine Listen. Leg unten eine an und teile sie.",
-    "home.emptyGuest": "Noch keine Listen. Gib unten einen Listencode ein, um beizutreten.",
+    "home.empty": "Noch keine Listen. Tipp hier, um eine anzulegen.",
+    "home.emptyGuest": "Noch keine Listen. Tipp hier, um einer mit Code beizutreten.",
     "home.newList": "Neue Liste", "home.newListPh": "z. B. Familie, Party Samstag", "home.create": "Anlegen",
-    "home.joinCode": "Mit Code beitreten",
+    "home.joinCode": "Oder mit Code beitreten", "home.joinTitle": "Liste beitreten", "home.listName": "Name",
 
     "list.people": { one: "1 Person", other: "{n} Personen" },
     "list.empty": "Die Liste ist leer. Tipp auf +, um etwas hinzuzufügen.",

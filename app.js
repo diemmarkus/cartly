@@ -1,7 +1,7 @@
-import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=41";
-import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=41";
-import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=41";
-import { legalDoc } from "./legal.js?v=41";
+import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=42";
+import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=42";
+import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=42";
+import { legalDoc } from "./legal.js?v=42";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -173,9 +173,7 @@ function goTab(tab, from) {
 }
 function plusAction() {
   if (cur.id) return openAdd();
-  const id = lastList();
-  if (id) { tabAnim = "left"; openList(id); openAdd(); return; }
-  const f = $("#newname") || $("#jcode"); f?.focus(); f?.scrollIntoView({ block: "center", behavior: "smooth" });
+  openNewList();
 }
 const TAB_LIST = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg>';
 const TAB_LISTS = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/></svg>';
@@ -186,7 +184,7 @@ function tabbar() {
     const a = h("button", { class: "tab", "data-tab": key, "aria-current": on ? "page" : null, disabled: disabled || null, onclick }, h("span", { class: "tab-ico" }), h("span", { class: "tab-lbl", text: label }));
     a.querySelector(".tab-ico").innerHTML = svg; return a;
   };
-  const plus = h("button", { class: "tab tab--add", "data-tab": "add", "aria-label": tr("add.title"), "aria-current": ui.adding ? "page" : null, onclick: plusAction }, h("span", { class: "tab__plus" }));
+  const plus = h("button", { class: "tab tab--add", "data-tab": "add", "aria-label": cur.id ? tr("add.title") : me?.isAnonymous ? tr("home.joinTitle") : tr("home.newList"), "aria-current": ui.adding || ui.newList ? "page" : null, onclick: plusAction }, h("span", { class: "tab__plus" }));
   plus.querySelector(".tab__plus").innerHTML = TAB_PLUS;
   return h("nav", { class: "tabbar", id: "tabbar", "aria-label": tr("tab.nav") },
     tab("list", lname, TAB_LIST, !!cur.id, () => goTab("list"), !lid),
@@ -197,7 +195,7 @@ function tabbar() {
 let tswipe = null;
 document.addEventListener("touchstart", e => {
   tswipe = null;
-  if (!me || ui.legal || ui.share || ui.adding || ui.edit || e.touches.length !== 1) return;
+  if (!me || ui.legal || ui.share || ui.adding || ui.newList || ui.edit || e.touches.length !== 1) return;
   if (e.target.closest?.(".swipe, input, textarea, select, .tabbar, .menu, .sheet-wrap, .sugs")) return;
   const t = e.touches[0]; tswipe = { x: t.clientX, y: t.clientY, t: Date.now() };
 }, { passive: true });
@@ -294,7 +292,7 @@ function listenList() {
     cur.items = s.docs.map(d => ({ id: d.id, ...d.data() })); cur.loaded = true; cur.fromSnap = false; render();
   }, () => setBusy("items", "off")));
 }
-function closeList() { settling.clear(); clearTimeout(settleT); setBusy("items", "off"); cur.unsubs.forEach(u => u()); cur = { id: null, list: null, items: [], unsubs: [], loaded: false }; ui.cartOpen = false; ui.edit = null; ui.settings = false; ui.adding = false; ui.justAdded = []; }
+function closeList() { settling.clear(); clearTimeout(settleT); setBusy("items", "off"); cur.unsubs.forEach(u => u()); cur = { id: null, list: null, items: [], unsubs: [], loaded: false }; ui.cartOpen = false; ui.edit = null; ui.settings = false; ui.adding = false; ui.newList = false; ui.justAdded = []; }
 function goHome() { closeList(); history.replaceState(null, "", location.pathname); render(); }
 
 async function createList(name) {
@@ -654,7 +652,7 @@ function render() {
   for (const [id, v] of Object.entries(saved)) { const el = document.getElementById(id); if (el) el.value = v; }
   if (ae) document.getElementById(ae)?.focus();
   $("#qadd")?._sync?.();
-  document.documentElement.classList.toggle("sheet-open", !!(ui.adding || ui.edit));
+  document.documentElement.classList.toggle("sheet-open", !!(ui.adding || ui.newList || ui.edit));
   syncOpenCount();
   if (authKnown && me) saveSnap();
 }
@@ -690,22 +688,6 @@ function signInView() {
 }
 
 function homeView() {
-  const err = h("p", { class: "err", hidden: true });
-  const fail = (e, x) => { err.hidden = false; err.textContent = x.known ? x.message : tr("err.generic"); e.target.querySelector("button[type=submit]").disabled = false; };
-  const create = me.isAnonymous ? null : h("form", { class: "row", onsubmit: async e => {
-      e.preventDefault(); const n = e.target.newname.value.trim(); if (!n) return;
-      e.target.querySelector("button[type=submit]").disabled = true;
-      try { await createList(n); } catch (x) { fail(e, x); }
-    } },
-    h("label", { class: "grow" }, tr("home.newList"), h("input", { id: "newname", name: "newname", maxlength: 40, required: true, placeholder: tr("home.newListPh") })),
-    h("button", { class: "primary", type: "submit" }, tr("home.create")));
-  const join = h("form", { class: "row", onsubmit: async e => {
-      e.preventDefault(); const c = e.target.jcode.value; if (c.trim().length !== 6) return;
-      e.target.querySelector("button[type=submit]").disabled = true;
-      try { await joinByCode(c); } catch (x) { fail(e, x); }
-    } },
-    h("label", { class: "grow" }, tr("home.joinCode"), h("input", { id: "jcode", name: "jcode", maxlength: 6, required: true, autocapitalize: "characters", placeholder: "ABC123", class: "code-input" })),
-    h("button", { type: "submit" }, tr("joinList")));
   const rows = lists.map(l => {
     const open = l.openCount;
     return h("button", { class: "list-row", onclick: () => openList(l.id) },
@@ -715,13 +697,45 @@ function homeView() {
       open > 0 ? h("span", { class: "pill", text: String(open) }) : null,
       iconEl("chevron", "chev", 18));
   });
+  const key = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openNewList(); } };
+  // No lists yet: the same picture as an empty list; tapping it opens the new-list sheet (join only for guests).
+  const empty = h("div", { class: "empty tappable", role: "button", tabindex: "0", onclick: openNewList, onkeydown: key },
+    (() => { const d = h("div", { class: "empty-ico", "aria-hidden": "true" }); d.innerHTML = ART_EMPTY; return d; })(),
+    h("p", { class: "muted", text: me.isAnonymous ? tr("home.emptyGuest") : tr("home.empty") }));
   return [brand(), installCard(),
     h("section", { class: "panel" },
       h("h3", { text: tr("home.yourLists") }),
       !listsLoaded ? h("p", { class: "muted", text: tr("loading") })
-        : rows.length ? h("div", { class: "lists" }, rows)
-        : h("p", { class: "muted", text: me.isAnonymous ? tr("home.emptyGuest") : tr("home.empty") })),
-    h("section", { class: "panel" }, create, join, err)];
+        : rows.length ? h("div", { class: "lists" }, rows) : empty),
+    ui.newList ? newListSheet() : null];
+}
+
+// New list: opened by the + on the Lists tab, like the add sheet. Name it and Create; joining a list
+// by its code sits below. Guests can't create lists, so for them the sheet is only the code field.
+function newListSheet() {
+  const guest = me.isAnonymous;
+  const close = () => { ui.newList = false; ui.nlErr = ""; render(); };
+  const busy = on => document.querySelectorAll(".sheet.newlist button[type=submit]").forEach(b => b.disabled = on);
+  const run = async (fn, v) => { busy(true); ui.nlErr = ""; try { await fn(v); } catch (x) { ui.nlErr = x.known ? x.message : tr("err.generic"); busy(false); render(); } };
+  const create = e => { e.preventDefault(); const n = $("#newname")?.value.trim(); if (n) run(createList, n); };
+  const join = e => { e.preventDefault(); const c = $("#jcode")?.value || ""; if (c.trim().length === 6) run(joinByCode, c); };
+  const joinRow = h("form", { class: "row join-row", onsubmit: join },
+    h("label", { class: "grow" }, guest ? tr("listCode") : tr("home.joinCode"), h("input", { id: "jcode", name: "jcode", maxlength: 6, required: true, autocapitalize: "characters", autocomplete: "off", placeholder: "ABC123", class: "code-input" })),
+    h("button", { type: "submit", class: guest ? "primary" : "" }, tr("joinList")));
+  const f = h("div", { class: "panel sheet newlist" },
+    h("form", { class: "sheet-head", onsubmit: create },
+      h("button", { type: "button", class: "ghost x", "aria-label": tr("close"), onclick: close }, iconEl("close")),
+      h("h2", { class: "grow", text: guest ? tr("home.joinTitle") : tr("home.newList") }),
+      guest ? null : h("button", { class: "primary", type: "submit" }, tr("home.create"))),
+    guest ? null : h("form", { onsubmit: create },
+      h("label", {}, tr("home.listName"), h("input", { id: "newname", name: "newname", maxlength: 40, required: true, autocomplete: "off", placeholder: tr("home.newListPh"), enterkeyhint: "done" }))),
+    joinRow,
+    ui.nlErr ? h("p", { class: "err", text: ui.nlErr }) : null);
+  return h("div", { class: "sheet-wrap" + (ui.nlAnim ? " anim" : ""), onclick: e => { if (e.target === e.currentTarget) close(); } }, f);
+}
+function openNewList() {
+  ui.newList = true; ui.nlErr = ""; ui.nlAnim = true; render(); ui.nlAnim = false;
+  setTimeout(() => $(me?.isAnonymous ? "#jcode" : "#newname")?.focus(), 30);
 }
 
 // A plain count above 1 ("3") gets − and + beside it; other amounts ("500g") just show.
