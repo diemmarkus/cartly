@@ -50,7 +50,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 /* Header */
 .brand{display:flex;align-items:center;gap:10px;min-height:48px}
 .brand .logo{flex:none;border-radius:9px}
-.brand-text{display:flex;flex-direction:column;gap:0}
+.brand-text{display:flex;flex-direction:column;gap:0;min-width:0}
 .brand-name{font:800 24px/1.05 var(--display);letter-spacing:-.03em;color:var(--accent-text)}
 .brand-tag{font-size:13px;color:var(--muted);font-style:italic}
 .list-title{font-size:24px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -73,6 +73,7 @@ button.ghost.lang{font-family:var(--mono);font-size:12px;letter-spacing:.06em;pa
 .list-row{display:flex;align-items:center;gap:12px;text-align:left;border:none;border-top:1px solid var(--line);border-radius:0;background:none;padding:12px 2px;font-weight:400}
 .list-row:first-child{border-top:none}
 .list-row b{font-weight:600;font-size:16px}
+.list-name{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .list-ico{font-size:28px;width:52px;height:52px;border-radius:13px;background:var(--accent-soft);display:grid;place-items:center;flex:none}
 .list-row{gap:12px;padding:7px 2px;line-height:1.25}
 .list-row .pav{width:26px;height:26px;font-size:11px}
@@ -158,7 +159,7 @@ html.sheet-open,html.sheet-open body{overflow:hidden}
 .icon-pick.on{border-color:var(--accent-text);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent-text)}
 
 /* Toast, busy bar, footer, legal */
-.toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-weight:500;z-index:40;display:flex;align-items:center;gap:14px;max-width:calc(100vw - 32px)}
+.toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-weight:500;z-index:40;display:flex;align-items:center;gap:14px;max-width:calc(100vw - 32px);overflow-wrap:anywhere}
 .toast-act{background:none;border:none;color:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px;padding:4px 6px;min-height:0}
 #busybar{position:fixed;top:0;left:0;right:0;height:3px;z-index:50;overflow:hidden;background:transparent}
 #busybar::before{content:"";position:absolute;top:0;bottom:0;width:40%;background:var(--accent-text);animation:busy 1.1s ease-in-out infinite}
