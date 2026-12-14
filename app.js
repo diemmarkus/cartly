@@ -1,7 +1,7 @@
-import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=43";
-import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=43";
-import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=43";
-import { legalDoc } from "./legal.js?v=43";
+import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=44";
+import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=44";
+import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=44";
+import { legalDoc } from "./legal.js?v=44";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -392,10 +392,12 @@ async function renameFromTitle(listId, id, autoName, link) {
   await updateDoc(doc(db, "lists", listId, "items", id), upd).catch(() => {});
 }
 /* ---------- your own emojis ----------
-   An emoji picked by hand is remembered for that item name: on the list (shared with everyone on it,
-   under "recents") and on this phone (localStorage, so it carries over to your other lists).
-   Order when adding: picked now > the list's memory > this phone's memory > the built-in vocabulary. */
-const ICONS_KEY = "ct-icons";
+   An emoji picked by hand is remembered for that item name, so a word Cartly doesn't know only needs
+   it once: on the list under "icons" (shared with everyone on it, never forgotten like recents are),
+   and every list you're on counts, so family members on another list get it too. Also on this phone
+   (localStorage) for lists without it yet. Picking the built-in emoji again forgets it.
+   Order when adding: picked now > this list > this list's recents > your other lists > this phone > vocabulary. */
+const ICONS_KEY = "ct-icons", ICONS_MAX = 400;
 const myIcons = () => { try { return JSON.parse(localStorage.getItem(ICONS_KEY)) || {}; } catch { return {}; } };
 function rememberMyIcon(name, icon) {
   const k = itemKey(name); if (!k || !icon) return;
@@ -403,7 +405,23 @@ function rememberMyIcon(name, icon) {
   const keys = Object.keys(m); if (keys.length > 300) delete m[keys[0]]; // keep it small
   try { localStorage.setItem(ICONS_KEY, JSON.stringify(m)); } catch {}
 }
-const iconFor = (name, r) => r?.icon || myIcons()[itemKey(name)] || guess(name).icon;
+// Firestore update for the list's shared emoji memory (and the same change locally, so it shows at once).
+function iconUpd(l, name, icon) {
+  const k = recKey(name); if (!l || !k.trim() || !icon) return {};
+  const icons = { ...(l.icons || {}) }, upd = {};
+  if (icon === guess(name).icon) { if (!(k in icons)) return {}; delete icons[k]; upd[`icons.${k}`] = deleteField(); }
+  else {
+    if (icons[k] === icon) return {};
+    icons[k] = icon; upd[`icons.${k}`] = icon;
+    const keys = Object.keys(icons); if (keys.length > ICONS_MAX) { delete icons[keys[0]]; upd[`icons.${keys[0]}`] = deleteField(); }
+  }
+  l.icons = icons; return upd;
+}
+const sharedIcon = (k, l) => l?.icons?.[k] || lists.find(x => x.id !== l?.id && x.icons?.[k])?.icons[k];
+function iconFor(name, r) {
+  const k = recKey(name), g = guess(name).icon;
+  return cur.list?.icons?.[k] || (r?.icon && r.icon !== g ? r.icon : "") || sharedIcon(k, cur.list) || myIcons()[itemKey(name)] || r?.icon || g;
+}
 // The picker: a grid of grocery emojis plus a field for any emoji from the keyboard.
 function iconPicker(current, onPick) {
   const grid = h("div", { class: "icon-picks", role: "listbox", "aria-label": tr("edit.icon") });
@@ -457,7 +475,7 @@ async function addItem(text, pickedIcon, pickedCat) {
   cur.items = [...cur.items, { id, ...item }]; ui.justAdded = [...(ui.justAdded || []), (item.icon ? item.icon + " " : "") + item.name]; render(); revealItem(id); // show at once; the snapshot confirms
   if (fromLink && item.link) renameFromTitle(l.id, id, item.name, item.link); // the real page title, when it arrives
   await setDoc(doc(db, "lists", l.id, "items", id), item);
-  await updateDoc(doc(db, "lists", l.id), { ...rememberUpd(item), touchedAt: Date.now() }).catch(() => {});
+  await updateDoc(doc(db, "lists", l.id), { ...rememberUpd(item), ...(pickedIcon ? iconUpd(l, item.name, pickedIcon) : {}), touchedAt: Date.now() }).catch(() => {});
 }
 // A ticked item stays where it is for a moment (shown ticked), then moves to the cart, so rows
 // don't jump under your finger while you tick several in a row. Same the other way round.
@@ -494,7 +512,7 @@ async function saveEdit(i, f) {
   if (item.icon !== i.icon) rememberMyIcon(name, item.icon);
   ui.edit = null; ui.editIcon = null; render();
   await updateDoc(doc(db, "lists", cur.id, "items", i.id), item);
-  await updateDoc(doc(db, "lists", cur.id), rememberUpd(item, false)).catch(() => {});
+  await updateDoc(doc(db, "lists", cur.id), { ...rememberUpd(item, false), ...(item.icon !== i.icon ? iconUpd(cur.list, name, item.icon) : {}) }).catch(() => {});
 }
 
 /* ---------- swipe (left = delete, right = edit) and long press (hold) ---------- */
