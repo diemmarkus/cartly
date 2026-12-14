@@ -3,10 +3,10 @@ import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signI
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, query, where, onSnapshot, getDoc, setDoc as fsSet, updateDoc as fsUpdate, deleteDoc as fsDelete, arrayUnion, deleteField }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=36";
-import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=36";
-import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=36";
-import { legalDoc } from "./legal.js?v=36";
+import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=37";
+import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=37";
+import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=37";
+import { legalDoc } from "./legal.js?v=37";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -416,7 +416,7 @@ async function addItem(text, pickedIcon, pickedCat) {
   if (dup) { // already on the list: update amount / link instead of a second row
     const upd = {}; if (qty && qty !== dup.qty) upd.qty = qty; if (typedLink && typedLink !== dup.link) upd.link = typedLink;
     if (Object.keys(upd).length) await updateDoc(doc(db, "lists", cur.id, "items", dup.id), upd);
-    ui.justAdded = [...(ui.justAdded || []), tr("item.alreadyShort", { name: dup.name })]; render(); return;
+    ui.justAdded = [...(ui.justAdded || []), tr("item.alreadyShort", { name: dup.name })]; render(); revealItem(dup.id); return;
   }
   const r = recentFor(name), g = guess(name);
   const item = { name: name.charAt(0).toLocaleUpperCase(locale()) + name.slice(1), qty, cat: pickedCat || catFor(name, r), icon: pickedIcon || iconFor(name, r), done: false, at: Date.now(), by: me.uid };
@@ -425,7 +425,7 @@ async function addItem(text, pickedIcon, pickedCat) {
   const link = typedLink || safeLink(r?.link); if (link) item.link = link; // a remembered link comes back with the item
   if (r?.name && itemKey(r.name) === k) item.name = r.name; // keep the spelling the list already uses
   const id = rid(16), l = cur.list;
-  cur.items = [...cur.items, { id, ...item }]; ui.justAdded = [...(ui.justAdded || []), (item.icon ? item.icon + " " : "") + item.name]; render(); // show at once; the snapshot confirms
+  cur.items = [...cur.items, { id, ...item }]; ui.justAdded = [...(ui.justAdded || []), (item.icon ? item.icon + " " : "") + item.name]; render(); revealItem(id); // show at once; the snapshot confirms
   if (fromLink && item.link) renameFromTitle(l.id, id, item.name, item.link); // the real page title, when it arrives
   await setDoc(doc(db, "lists", l.id, "items", id), item);
   await updateDoc(doc(db, "lists", l.id), { ...rememberUpd(item), touchedAt: Date.now() }).catch(() => {});
@@ -605,13 +605,14 @@ addEventListener("hashchange", () => { const l = legalHash(); if (l !== ui.legal
 function render() {
   if (drag) { drag.pending = true; return; } // never rebuild the page under a finger that is dragging a row
   const ae = document.activeElement?.id, saved = {};
-  for (const el of app.querySelectorAll("input[id],select[id]")) saved[el.id] = el.value;
+  for (const el of document.querySelectorAll("#app input[id],#app select[id],#addhost input[id]")) saved[el.id] = el.value;
   const tabs = me && !ui.legal && !ui.share;
   app.replaceChildren(...[...(ui.legal ? legalView(ui.legal) : !me ? signInView() : cur.id ? listView() : ui.share ? shareView() : homeView()), legalFooter()].filter(Boolean));
   // The tab bar lives outside #app and is updated in place, so it never gets rebuilt or caught in page animations.
   const navHost = $("#navhost") || document.body.appendChild(h("div", { id: "navhost" }));
   if (tabs) { const fresh = tabbar(), old = navHost.firstElementChild; if (old) { old.replaceChildren(...fresh.childNodes); } else navHost.append(fresh); }
   else navHost.replaceChildren();
+  syncAddSheet();
   document.body.classList.toggle("has-tabbar", !!tabs);
   // The slide-in plays once per tab switch only. (The class used to stay on #app, so every redraw, e.g. ticking
   // an item, replayed the slide on the new rows and the page wiggled sideways.)
@@ -724,9 +725,11 @@ function itemRow(i, l) {
     qtyBox(i),
     i.link ? h("a", { class: "item-link", href: i.link, target: "_blank", rel: "noopener noreferrer", title: i.link, "aria-label": tr("item.openLink", { host: linkHost(i.link) }),
       onclick: e => e.stopPropagation(), onpointerdown: e => e.stopPropagation() }) : null);
+  const fresh = ui.fresh?.id === i.id && Date.now() - ui.fresh.at < FRESH_MS;
+  if (fresh) fg.style.animationDelay = -(Date.now() - ui.fresh.at) + "ms"; // redraws continue the flash, not restart it
   fg.querySelector(".tick").innerHTML = ICON_CHECK;
   const a = fg.querySelector(".item-link"); if (a) a.innerHTML = ICON_LINK;
-  const row = h("div", { class: "swipe item" },
+  const row = h("div", { class: "swipe item" + (fresh ? " fresh" : ""), "data-id": i.id },
     h("div", { class: "swipe-bg left", "aria-hidden": "true", text: tr("delete") }),
     h("div", { class: "swipe-bg right", "aria-hidden": "true", text: tr("edit") }), fg);
   const edit = () => { ui.edit = i.id; render(); };
@@ -741,7 +744,7 @@ function itemRow(i, l) {
 // item, so a whole shopping list goes in one go; Enter or "Add" saves, ✕ or a tap outside closes.
 function addSheet(l) {
   const sugBox = h("div", { class: "sugs" });
-  const input = h("input", { id: "qadd", class: "qadd", maxlength: 600, placeholder: tr("add.ph"), autocomplete: "off", autocapitalize: "sentences", enterkeyhint: "send", "aria-label": tr("add.label") });
+  const input = qaddInput();
   // Suggestions: items the list has bought before and that aren't on it now, most frequent first;
   // while typing, the ones whose name contains what was typed.
   input._sync = () => {
@@ -767,7 +770,6 @@ function addSheet(l) {
         h("button", { type: "button", class: "cat-chip" + (ui.addCatOpen ? " on" : ""), title: tr("cat.change"), "aria-label": tr("cat.change"), onpointerdown: e => e.preventDefault(),
           onclick: () => { ui.addCatOpen = !ui.addCatOpen; render(); if (ui.addCatOpen) setTimeout(() => $("#acat")?.focus(), 0); } }, catLabel(ui.addCat || catFor(m.name, r)))] : []).filter(Boolean)); }
   };
-  input.addEventListener("input", input._sync);
   const close = () => { ui.adding = false; ui.justAdded = []; ui.addIcon = null; ui.addPicker = false; ui.addCat = null; ui.addCatOpen = false; render(); };
   const form = h("form", { class: "panel sheet add", onsubmit: e => { e.preventDefault(); const v = input.value.trim(); if (!v) return; const ic = ui.addIcon, ct = ui.addCat; input.value = ""; ui.addIcon = null; ui.addPicker = false; ui.addCat = null; ui.addCatOpen = false; const parts = splitEntries(v);
       if (parts.length > 1) (async () => { for (const t of parts) await addItem(t); })(); else addItem(v, ic, ct);
@@ -775,8 +777,8 @@ function addSheet(l) {
     h("div", { class: "sheet-head" },
       h("button", { type: "button", class: "ghost x", "aria-label": tr("close"), onclick: close }, iconEl("close")),
       h("h2", { class: "grow", text: tr("add.title") }),
-      h("button", { class: "primary", type: "submit" }, tr("add"))),
-    input,
+      h("button", { class: "primary", type: "submit", onpointerdown: e => e.preventDefault() }, tr("add"))), // keeps the keyboard up
+    h("i", { class: "qadd-slot" }),
     h("div", { id: "addpreview", class: "preview" }),
     ui.addCatOpen ? h("div", { class: "cat-pick" }, h("label", {}, tr("edit.aisle"), ...catField("acat", ui.addCat || (() => { const m = parseEntry($("#qadd")?.value || ""); return m.name ? catFor(m.name, recentFor(m.name)) : ""; })())),
       h("button", { type: "button", class: "primary", onclick: () => { const v = catFromInput($("#acat")?.value); if (v) ui.addCat = v; ui.addCatOpen = false; render(); $("#qadd")?.focus(); } }, "OK")) : null,
@@ -784,6 +786,40 @@ function addSheet(l) {
     ui.justAdded?.length ? h("p", { class: "muted small just" }, tr("add.just") + " ", ui.justAdded.slice(-6).join(", ")) : null,
     sugBox);
   return h("div", { class: "sheet-wrap" + (ui.addAnim ? " anim" : ""), onclick: e => { if (e.target === e.currentTarget) close(); } }, form);
+}
+// The text field is made once per opening and never rebuilt: a redraw swaps everything around it, so
+// it keeps focus and the phone keyboard stays up while items go in one after another.
+let addInput = null;
+function qaddInput() {
+  if (!addInput) {
+    const el = addInput = h("input", { id: "qadd", class: "qadd", maxlength: 600, placeholder: tr("add.ph"), autocomplete: "off", autocapitalize: "sentences", enterkeyhint: "send", "aria-label": tr("add.label") });
+    el.addEventListener("input", () => el._sync?.());
+  }
+  return addInput;
+}
+function syncAddSheet() {
+  const host = $("#addhost") || document.body.appendChild(h("div", { id: "addhost" }));
+  if (!(ui.adding && me && cur.id && cur.list && !ui.legal)) { host.replaceChildren(); addInput = null; app.style.paddingBottom = ""; return; }
+  const wrap = addSheet(cur.list), form = wrap.firstElementChild, slot = form.querySelector(".qadd-slot"), input = qaddInput();
+  const oldForm = host.firstElementChild?.firstElementChild;
+  if (oldForm && input.parentNode === oldForm) {
+    for (const n of [...oldForm.childNodes]) if (n !== input) n.remove();
+    const kids = [...form.childNodes], at = kids.indexOf(slot);
+    input.before(...kids.slice(0, at)); input.after(...kids.slice(at + 1));
+  } else { slot.replaceWith(input); host.replaceChildren(wrap); }
+}
+// Scroll the list behind the add sheet so the item just added sits in view above the sheet.
+const FRESH_MS = 1400;
+function revealItem(id) {
+  ui.fresh = { id, at: Date.now() };
+  requestAnimationFrame(() => {
+    const row = app.querySelector(`.swipe.item[data-id="${id}"]`), sheet = $("#addhost .sheet"); if (!row || !sheet) return;
+    const bottom = sheet.getBoundingClientRect().top;
+    app.style.paddingBottom = Math.max(0, innerHeight - bottom) + "px"; // room to lift the last rows above the sheet
+    const r = row.getBoundingClientRect();
+    if (r.top >= 8 && r.bottom <= bottom - 8) return; // already in view
+    scrollBy({ top: r.top + r.height / 2 - bottom / 2, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  });
 }
 function openAdd() { ui.adding = true; ui.addAnim = true; ui.justAdded = []; render(); ui.addAnim = false; setTimeout(() => $("#qadd")?.focus(), 30); }
 
@@ -930,7 +966,6 @@ function listView() {
       h("button", { class: "ghost code num", title: tr("invite.copyCode"), onclick: copyCode }, l.code),
       svgBtn({ class: "ghost icon-btn", "aria-label": tr("invite.share"), title: tr("invite.share"), onclick: share }, navigator.share ? ICON_SHARE : ICON_COPY),
       h("button", { class: "ghost icon-btn", "aria-label": tr("list.settings"), title: tr("list.settings"), "aria-expanded": String(!!ui.settings), onclick: openSettings }, iconEl("more", "", 22))),
-    ui.adding ? addSheet(l) : null,
     editing ? editSheet(editing) : null,
     moving ? moveSheet(moving) : null];
 }
