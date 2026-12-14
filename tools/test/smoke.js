@@ -134,7 +134,7 @@ fs.mkdirSync(OUT, { recursive: true });
     // Tick off, then clear the cart
     // Ticking right after a tab switch must not replay the page slide (the page used to wiggle sideways)
     await p.click(".tab[data-tab=lists]"); await p.waitForTimeout(400); await p.click(".tab[data-tab=list]"); await p.waitForTimeout(400);
-    await p.evaluate(() => { window.__wig = []; const t0 = performance.now(); const f = () => { const r = document.querySelector(".items").getBoundingClientRect(); window.__wig.push(Math.round(r.x) + "," + scrollX + "," + document.documentElement.scrollWidth + "," + document.getAnimations().filter(a => /tab-from/.test(a.animationName || "")).length); if (performance.now() - t0 < 400) requestAnimationFrame(f); }; requestAnimationFrame(f); });
+    await p.evaluate(() => { window.__wig = []; const t0 = performance.now(); const f = () => { const r = document.querySelector(".items").getBoundingClientRect(); window.__wig.push(Math.round(r.x) + "," + scrollX + "," + document.documentElement.scrollWidth + "," + document.getAnimations().filter(a => /nav-/.test(a.animationName || "")).length); if (performance.now() - t0 < 400) requestAnimationFrame(f); }; requestAnimationFrame(f); });
     await p.click(".items .item-fg >> text=Hafermilch"); await p.waitForTimeout(450);
     { const w = await p.evaluate(() => window.__wig); ok("ticking doesn't move the page sideways", w.length > 3 && w.every(v => v === w[0]) && w[0].endsWith(",0")); }
     await p.click(".items .item-fg >> text=Hafermilch"); await p.waitForTimeout(1100); // untick again, back to the start
@@ -269,6 +269,22 @@ fs.mkdirSync(OUT, { recursive: true });
     ok("Lists tab shows the overview", (await p.$$(".list-row")).length >= 2 && await p.$(".tab[data-tab=lists][aria-current=page]") !== null);
     await shot("tabs-lists");
     ok("List tab carries the last list's name", /Weekend/.test(await p.textContent(".tab[data-tab=list]")));
+    ok("Lists is the left tab, the list the right one", (await p.$$eval(".tabbar .tab", t => t.map(e => e.dataset.tab).join())) === "lists,add,list");
+    // Navigation stack: the list slides in from the right over Lists, and out to the right again
+    await p.click(".tab[data-tab=list]"); await p.waitForTimeout(120);
+    { const m = await p.evaluate(() => ({ cls: document.getElementById("app").className, x: new DOMMatrix(getComputedStyle(document.getElementById("app")).transform).m41, ghost: !!document.querySelector(".nav-ghost.push .list-row"), ids: document.querySelectorAll(".nav-ghost [id]").length }));
+      ok("opening a list slides it in from the right over Lists", /nav-push/.test(m.cls) && m.x > 0 && m.ghost && m.ids === 0); }
+    await p.waitForTimeout(450);
+    ok("…and the slide cleans up after itself", !(await p.$(".nav-ghost")) && !/nav-/.test(await p.getAttribute("#app", "class")));
+    await p.click(".tab[data-tab=lists]"); await p.waitForTimeout(120);
+    { const m = await p.evaluate(() => { const g = document.querySelector(".nav-ghost.pop"); return { x: g ? new DOMMatrix(getComputedStyle(g).transform).m41 : 0, list: !!g?.querySelector(".list-title"), home: !!document.querySelector("#app .list-row") }; });
+      ok("going back slides the list out to the right, Lists underneath", m.x > 0 && m.list && m.home); }
+    await p.waitForTimeout(450);
+    await p.emulateMedia({ reducedMotion: "reduce" });
+    await p.click(".tab[data-tab=list]"); await p.waitForTimeout(30);
+    ok("reduced motion: no slide", !(await p.$(".nav-ghost")) && (await p.textContent(".list-title")) === "Weekend");
+    await p.click(".tab[data-tab=lists]"); await p.waitForTimeout(100);
+    await p.emulateMedia({ reducedMotion: "no-preference" });
     await p.click(".tab--add"); await p.waitForTimeout(400);
     ok("+ on the Lists tab opens the last list's add sheet", (await p.textContent(".list-title")) === "Weekend" && await p.$(".sheet.add") !== null);
     await p.click(".sheet-head .x"); await p.waitForTimeout(200);
