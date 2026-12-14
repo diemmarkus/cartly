@@ -202,6 +202,14 @@ fs.mkdirSync(OUT, { recursive: true });
     await p.fill(".sheet.edit .icon-own", "🦄"); await p.waitForTimeout(100);
     await p.click(".sheet.edit button[type=submit]"); await p.waitForTimeout(400);
     ok("typed emoji saved and remembered", (await p.evaluate(() => [...window.__store].find(([k, v]) => k.startsWith("lists/l1/items/") && v.name === "Kaffee")[1].icon)) === "🦄" && (await p.evaluate(() => JSON.parse(localStorage.getItem("ct-icons")).kaffee)) === "🦄");
+    ok("picked emojis are shared on the list", await p.evaluate(() => { const ic = window.__store.get("lists/l1").icons || {}; return ic.pizza === "🎉" && ic.kaffee === "🦄"; }));
+    // Someone in the family picked an emoji for a word on another list: it comes along here too, on any phone
+    await p.evaluate(() => { localStorage.removeItem("ct-icons"); const l = window.__store.get("lists/l2"); window.__store.set("lists/l2", { ...l, icons: { "quinoa bowl": "🥗" } }); window.__fire(); });
+    await p.waitForTimeout(200);
+    await p.click(".tab--add"); await p.waitForTimeout(300);
+    await p.fill("#qadd", "Quinoa Bowl"); await p.waitForTimeout(100);
+    ok("emoji picked on another list is used for the same word", (await p.textContent("#addpreview .ico-btn")) === "🥗");
+    await p.click(".sheet-head .x"); await p.waitForTimeout(200);
 
     // The title opens the list settings (same as ⋯); tapping it again closes them
     await p.click(".list-title"); await p.waitForTimeout(200);
