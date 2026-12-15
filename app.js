@@ -1,7 +1,7 @@
-import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=46";
-import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=46";
-import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=46";
-import { legalDoc } from "./legal.js?v=46";
+import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=47";
+import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=47";
+import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=47";
+import { legalDoc } from "./legal.js?v=47";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -128,12 +128,11 @@ function svgBtn(attrs, svg) { const b = h("button", attrs); b.innerHTML = svg; r
 const IC = {
   back: '<path d="M15 5l-7 7 7 7"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
-  share: '<path d="M12 3v12M7.5 7.5L12 3l4.5 4.5"/><path d="M5 13v5a3 3 0 0 0 3 3h8a3 3 0 0 0 3-3v-5"/>',
+  share: '<circle cx="18" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="M8.2 10.8l7.6-4.1M8.2 13.2l7.6 4.1"/>',
   copy: '<rect x="9" y="9" width="12" height="12" rx="3"/><path d="M5 15V6a3 3 0 0 1 3-3h7"/>',
   link: '<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3.2-3.2a4.5 4.5 0 0 0-6.4-6.4L12 5.6"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3.2 3.2a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   camera: '<path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.2l1.4-2h5.8l1.4 2h1.2A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12.5" r="3.2"/>',
-  more: '<circle cx="5.5" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.1" fill="currentColor" stroke="none"/>',
   plus: '<path d="M12 6v12M6 12h12"/>',
   minus: '<path d="M6 12h12"/>',
   chevron: '<path d="M9 5.5l6.5 6.5L9 18.5"/>',
@@ -1080,8 +1079,7 @@ function listView() {
       h("div", { class: "grow invite-people" }, peopleStack(l, 5),
         h("span", { class: "small people-names" }, people.join(", "))),
       h("button", { class: "ghost code num", title: tr("invite.copyCode"), onclick: copyCode }, l.code),
-      svgBtn({ class: "ghost icon-btn", "aria-label": tr("invite.share"), title: tr("invite.share"), onclick: share }, navigator.share ? ICON_SHARE : ICON_COPY),
-      h("button", { class: "ghost icon-btn", "aria-label": tr("list.settings"), title: tr("list.settings"), "aria-expanded": String(!!ui.settings), onclick: openSettings }, iconEl("more", "", 22))),
+      svgBtn({ class: "ghost icon-btn", "aria-label": tr("invite.share"), title: tr("invite.share"), onclick: share }, navigator.share ? ICON_SHARE : ICON_COPY)),
     editing ? editSheet(editing) : null,
     moving ? moveSheet(moving) : null];
 }
