@@ -76,8 +76,8 @@ function privacy(l) {
       { h: "Kurz gesagt", p: ["Cartly speichert nur, was für eure gemeinsamen Einkaufslisten nötig ist. Kein Tracking, keine Analyse-Tools, keine Werbung, kein Verkauf von Daten."] },
       { h: "Welche Daten wir verarbeiten", p: [
         "Konto: Wenn du dich mit Google anmeldest, erhalten wir deinen Namen, deine E-Mail-Adresse, dein Profilbild und eine technische Nutzer-ID von Google. Als Gast speichern wir nur den Vornamen, den du eingibst, und eine anonyme Nutzer-ID.",
-        "Listen: Listenname, Listencode, die Namen der Mitglieder sowie die Einträge (Artikel, Menge, Kategorie, wer ihn hinzugefügt und wer ihn abgehakt hat), häufig gekaufte Artikel als Vorschläge und selbst gewählte Emojis für Artikel.",
-        "Alle Mitglieder einer Liste sehen diese Daten, einschließlich deines Namens. Wer den Einladungslink oder Listencode hat, kann der Liste beitreten.",
+        "Listen: Listenname, Listencode, die Namen der Mitglieder sowie die Einträge (Artikel, Menge, Kategorie, wer ihn hinzugefügt und wer ihn abgehakt hat), häufig gekaufte Artikel als Vorschläge und selbst gewählte Emojis für Artikel. Wenn du einem Artikel einen Link gibst, speichern wir den Link und die Adresse des Produktfotos dieser Seite beim Artikel und in den Vorschlägen der Liste.",
+        "Alle Mitglieder einer Liste sehen diese Daten, einschließlich deines Namens und der Links. Wer den Einladungslink oder Listencode hat, kann der Liste beitreten.",
       ] },
       { h: "Zweck und Rechtsgrundlage", p: [
         "Wir verarbeiten diese Daten, um dir die App bereitzustellen, die du nutzen willst (Art. 6 Abs. 1 lit. b DSGVO). Server-Protokolle beim Hosting dienen dem sicheren Betrieb (berechtigtes Interesse, Art. 6 Abs. 1 lit. f DSGVO).",
@@ -85,7 +85,8 @@ function privacy(l) {
       ] },
       { h: "Dienste, die wir nutzen", p: [
         `Firebase Authentication und Cloud Firestore (Google Ireland Ltd., Gordon House, Barrow Street, Dublin 4, Irland): Anmeldung und Speicherung der Listen. Die Datenbank liegt in der Region ${o.firestoreRegion}. Der Programmcode von Firebase wird von Servern von Google (www.gstatic.com) geladen, dein Google-Profilbild ebenfalls von Google; dabei wird deine IP-Adresse an Google übermittelt.`,
-        "Cloudflare Workers (Cloudflare, Inc., USA): Wenn du einen Link ohne Namen hinzufügst, ruft ein kleiner Dienst auf Cloudflare den Titel dieser Seite ab. Dabei werden der Link und deine IP-Adresse an Cloudflare übermittelt; gespeichert wird nichts.",
+        "Cloudflare Workers (Cloudflare, Inc., USA): Wenn ein Artikel einen Link hat, fragt die App einen kleinen Dienst auf Cloudflare nach dem Titel und dem Produktfoto dieser Seite. Dabei werden der Link und deine IP-Adresse an Cloudflare übermittelt. Der Dienst ruft die Seite dann selbst ab; der Shop sieht also eine Anfrage von Cloudflare, nicht von dir. Der Dienst speichert nichts und führt keine Protokolle, und er antwortet nur auf Anfragen von Cartly.",
+        "Produktfotos: Das Foto wird direkt vom Bildserver des Shops geladen (etwa von Amazon), wie jedes Bild auf einer Website. Dieser Server sieht dabei deine IP-Adresse, aber nicht, von welcher Seite du kommst (es wird kein Referrer mitgeschickt). Was diese Server protokollieren, liegt nicht in meiner Hand. Die Fotos sehen alle Mitglieder der Liste.",
         "GitHub Pages (GitHub B.V., Niederlande, Tochter der GitHub Inc., USA): Hosting der Website. Beim Aufruf verarbeitet GitHub technisch notwendige Daten wie deine IP-Adresse.",
         "Google, GitHub und Cloudflare sind nach dem EU-US Data Privacy Framework zertifiziert; eine Übermittlung in die USA stützt sich darauf (Art. 45 DSGVO) sowie auf Standardvertragsklauseln.",
       ] },
@@ -99,7 +100,7 @@ function privacy(l) {
         "Du kannst dich außerdem bei einer Aufsichtsbehörde beschweren, etwa bei " + auth + ".",
         "Es findet keine automatisierte Entscheidungsfindung oder Profilbildung statt.",
       ] },
-      { h: "Stand", p: ["December 2026"] },
+      { h: "Stand", p: ["Dezember 2026"] },
     ],
   } : {
     title: "Privacy policy",
@@ -108,8 +109,8 @@ function privacy(l) {
       { h: "In short", p: ["Cartly stores only what it needs for your shared grocery lists. No tracking, no analytics, no ads, and no selling of data."] },
       { h: "What data we process", p: [
         "Account: if you sign in with Google, we receive your name, email address, profile picture and a technical user ID from Google. As a guest, we only store the first name you enter and an anonymous user ID.",
-        "Lists: list name, list code, the names of its members, plus the items (name, quantity, category, who added and who ticked them), frequently bought items as suggestions and emojis picked for items.",
-        "Everyone on a list can see its data, including your name. Anyone with the invite link or list code can join the list.",
+        "Lists: list name, list code, the names of its members, plus the items (name, quantity, category, who added and who ticked them), frequently bought items as suggestions and emojis picked for items. If you give an item a link, we store the link and the address of that page's product photo with the item and in the list's suggestions.",
+        "Everyone on a list can see its data, including your name and the links. Anyone with the invite link or list code can join the list.",
       ] },
       { h: "Purpose and legal basis", p: [
         "We process this data to provide the app you choose to use (Art. 6 (1)(b) GDPR). Hosting server logs keep the service secure (legitimate interest, Art. 6 (1)(f) GDPR).",
@@ -117,7 +118,8 @@ function privacy(l) {
       ] },
       { h: "Services we use", p: [
         `Firebase Authentication and Cloud Firestore (Google Ireland Ltd., Gordon House, Barrow Street, Dublin 4, Ireland): sign-in and storing lists. The database is in the ${o.firestoreRegion} region. The Firebase program code is loaded from Google's servers (www.gstatic.com), and so is your Google profile picture; both send your IP address to Google.`,
-        "Cloudflare Workers (Cloudflare, Inc., USA): when you add a link without a name, a small service on Cloudflare fetches that page's title. This sends the link and your IP address to Cloudflare; nothing is stored.",
+        "Cloudflare Workers (Cloudflare, Inc., USA): when an item has a link, the app asks a small service on Cloudflare for that page's title and product photo. This sends the link and your IP address to Cloudflare. The service then fetches the page itself, so the shop sees a request from Cloudflare, not from you. The service stores nothing and keeps no logs, and it only answers requests from Cartly.",
+        "Product photos: the photo is loaded straight from the shop's image server (for example Amazon's), like any picture on a web page. That server sees your IP address, but not which page you came from (no referrer is sent). What those servers log is outside my control. Everyone on the list sees the photos.",
         "GitHub Pages (GitHub B.V., Netherlands, a subsidiary of GitHub Inc., USA): hosting the website. When you visit, GitHub processes technically necessary data such as your IP address.",
         "Google, GitHub and Cloudflare are certified under the EU-US Data Privacy Framework; transfers to the USA rely on it (Art. 45 GDPR) and on standard contractual clauses.",
       ] },
