@@ -33,7 +33,7 @@ const ROOT = path.resolve(__dirname, "../.."), STUBS = path.join(__dirname, "stu
   await p.goto("http://ct.local/index.html"); await p.waitForTimeout(150);
   ok("next start shows the list at once, before Firebase is there",
     (await p.textContent(".list-title").catch(() => "")) === "Family" && (await p.$$(".items .swipe")).length === 2 && !(await p.$("#splash:not(.done)")));
-  await p.click(".items .swipe >> text=Brot"); await p.waitForTimeout(1000); // ticked rows linger in place for a moment
+  await p.click(".items .swipe:has-text('Brot') .tick"); await p.waitForTimeout(1000); // ticked rows linger in place for a moment
   ok("ticking works right away", /2/.test(await p.textContent(".cart-toggle")));
   await p.click(".tab--add"); await p.waitForTimeout(300);
   await p.fill("#qadd", "Käse"); await p.keyboard.press("Enter"); await p.waitForTimeout(100);

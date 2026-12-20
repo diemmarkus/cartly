@@ -1,7 +1,7 @@
-import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=51";
-import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=51";
-import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=51";
-import { legalDoc } from "./legal.js?v=51";
+import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=52";
+import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=52";
+import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=52";
+import { legalDoc } from "./legal.js?v=52";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -832,9 +832,12 @@ async function setQty(i, n) {
   await updateDoc(doc(db, "lists", cur.id, "items", i.id), { qty }).catch(() => {});
 }
 function itemRow(i, l) {
-  const fg = h("div", { class: "item-fg" + (i.done ? " done" : ""), role: "button", tabindex: "0", "aria-pressed": String(!!i.done),
-      onclick: () => toggleDone(i), onkeydown: e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleDone(i); } } },
-    h("span", { class: "tick", "aria-hidden": "true" }),
+  // Tap the row to edit it; swipe right (or tap the round tick) to tick it off, swipe left to delete.
+  const edit = () => { ui.edit = i.id; ui.editIcon = null; ui.editCat = null; ui.editPicker = null; render(); };
+  const fg = h("div", { class: "item-fg" + (i.done ? " done" : ""), role: "button", tabindex: "0", "aria-label": tr("edit.title") + ": " + i.name,
+      onclick: edit, onkeydown: e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); edit(); } } },
+    h("button", { type: "button", class: "tick", role: "checkbox", "aria-checked": String(!!i.done), "aria-label": i.name,
+      onclick: e => { e.stopPropagation(); toggleDone(i); }, onkeydown: e => e.stopPropagation() }),
     h("span", { class: "item-ico", "aria-hidden": "true", text: i.icon || CAT_ICON[i.cat] || "🛒" }),
     h("span", { class: "grow item-name" }, i.name,
       i.by && i.by !== me.uid && !i.done ? h("span", { class: "muted small by", text: " · " + memberName(l, i.by) }) : null),
@@ -847,9 +850,8 @@ function itemRow(i, l) {
   const a = fg.querySelector(".item-link"); if (a) a.innerHTML = ICON_LINK;
   const row = h("div", { class: "swipe item" + (fresh ? " fresh" : ""), "data-id": i.id },
     h("div", { class: "swipe-bg left", "aria-hidden": "true", text: tr("delete") }),
-    h("div", { class: "swipe-bg right", "aria-hidden": "true", text: tr("edit") }), fg);
-  const edit = () => { ui.edit = i.id; ui.editIcon = null; ui.editCat = null; ui.editPicker = null; render(); };
-  attachSwipe(row, fg, { left: () => deleteItem(i), right: edit, hold: i.done ? null : p0 => {
+    h("div", { class: "swipe-bg right", "aria-hidden": "true" }, iconEl(i.done ? "back" : "check", "", 22, 2.6)), fg);
+  attachSwipe(row, fg, { left: () => deleteItem(i), right: () => toggleDone(i), hold: i.done ? null : p0 => {
     // Grouped list: pick the row up and drag it into another category. Flat list: the category picker.
     if (row.closest(".aisle.flat") || !row.closest(".aisle")) { ui.move = i.id; render(); } else startDrag(i, row, fg, p0);
   } });

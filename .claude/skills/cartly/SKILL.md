@@ -45,7 +45,7 @@ Shared grocery lists, built as a sibling of MoneTrip (diemmarkus/monetrip) with 
 - Categories: `item.cat` is a built-in key or a typed name (`catFromInput` maps typed built-in names in EN/DE via `catKeyFor`). Add sheet: tap the category chip; edit sheet: input + datalist. Remembered in recents and `ct-cats`. Custom categories group A–Z before "Other". Headings show only above 5 items, unless an item has `catSet` (category chosen by hand), then always.
 - Item rows: long press (HOLD_MS) on a grouped list lifts the row for drag and drop onto another `.aisle[data-cat]` (`startDrag`; render() is held while `drag` is set; touchmove is blocked; auto-scroll near edges); on a flat list it opens the category picker (`moveSheet`). Both set catSet; the following click is swallowed. Add sheet: commas, semicolons and new lines split into several items (`splitEntries`; not between digits or inside links). Plain counts >1 get −/+ (`qtyBox`); − at 2 clears the amount. List title toggles the settings panel (the only way in; no ⋯ button), rendered right under the title; the photo square picks a photo.
 - UI icons: one inline line-icon set (`IC` + `icon()`/`iconEl()` in app.js, currentColor, round caps). No emoji or text glyphs for UI chrome; emojis only for items.
-- Items grouped by aisle; tap ticks (moves to "In the cart"), Clear deletes ticked items with Undo. Swipe left delete (Undo), right edit.
+- Items grouped by aisle. Tap a row opens the edit sheet; swipe right (or tap the round `.tick` button) ticks/unticks (moves to "In the cart"); swipe left deletes (Undo). Clear deletes ticked items with Undo.
 - `openCount` on the list doc is kept in sync while a list is open, for the home screen pill.
 
 ## Workflow

@@ -9,9 +9,9 @@ Shared shopping lists for the family. Create a list, invite people with a link, 
 - Several named lists, each shared with its own people (invite link or 6-character code)
 - Google sign-in; guests can join a list with just a first name
 - Add sheet with amounts ("500g Mehl", "Eier x10"), automatic aisle and emoji from ~1,500 English and German (incl. Austrian) words in `items.js`, and one-tap suggestions of items the list buys often
-- List grouped by aisle in shopping order; tap to tick off, ticked items go to "In the cart", **Clear** removes them (with Undo)
+- List grouped by aisle in shopping order; swipe right (or tap the circle) to tick off, ticked items go to "In the cart", **Clear** removes them (with Undo)
 - Optional link per item: paste it with the item (or alone, and the name comes from the address); the 🔗 on the item opens it
-- Swipe left = delete (with Undo), swipe right = edit (name, amount, link, aisle, icon)
+- Tap an item to edit it (name, amount, link, category, emoji, share); swipe left = delete (with Undo)
 - Share links into Cartly from other apps (Android, installed app): pick a list, the item gets the link
 - English and German UI, light and dark mode, works offline (service worker + Firestore cache), installable as an app
 
