@@ -10,4 +10,4 @@ export const firebaseConfig = {
 };
 
 // Page-title lookup for pasted links (tools/title-worker). Empty = off: names then come from the link address.
-export const TITLE_API = "https://cartly.diemmarkus.workers.dev";
+export const TITLE_API = "https://cartly-titles.diemmarkus.workers.dev";
