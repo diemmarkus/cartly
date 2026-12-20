@@ -1,7 +1,7 @@
-import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=55";
-import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=55";
-import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=55";
-import { legalDoc } from "./legal.js?v=55";
+import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=56";
+import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=56";
+import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=56";
+import { legalDoc } from "./legal.js?v=56";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -342,7 +342,7 @@ const recKey = name => itemKey(name).replace(/[.~*/\[\]`]/g, " ");
 function recentFor(name) { return cur.list?.recents?.[recKey(name)] || null; }
 function rememberUpd(item, bump = true) {
   const k = recKey(item.name), r = cur.list?.recents?.[k] || { n: 0 };
-  const upd = { [`recents.${k}`]: { name: item.name, cat: item.cat, icon: item.icon, ...(item.link ? { link: item.link } : {}), n: (r.n || 0) + (bump ? 1 : 0), last: Date.now() } };
+  const upd = { [`recents.${k}`]: { name: item.name, cat: item.cat, icon: item.icon, ...(item.link ? { link: item.link } : {}), ...(item.link && item.img ? { img: item.img } : {}), n: (r.n || 0) + (bump ? 1 : 0), last: Date.now() } };
   // Keep the list document small: forget the least used items beyond RECENTS_MAX.
   const all = Object.entries(cur.list?.recents || {});
   if (all.length >= RECENTS_MAX) {
@@ -364,29 +364,48 @@ function parseEntry(text) {
   const { name, qty } = parseQuick(rest || (link ? nameFromLink(link) : ""));
   return { name, qty, link, fromLink: !rest && !!link };
 }
-/* ---------- page titles for links ----------
-   A link pasted without a name first gets a name from its address; then we ask the title fetcher
-   (TITLE_API, see tools/title-worker) for the page's real title and rename the item, unless someone
-   changed the name in the meantime. Shop names after " | " or " – " are dropped. */
-const titleCache = new Map();
-async function fetchTitle(link) {
-  if (!TITLE_API || !link) return "";
-  if (titleCache.has(link)) return titleCache.get(link);
-  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 6000);
+/* ---------- page titles and product photos for links ----------
+   For an item with a link we ask the title fetcher (TITLE_API, see tools/title-worker) for the page's
+   title and product photo. The photo (item.img) shows where the emoji would be. A link pasted without
+   a name first gets a name from its address, then the page's real title, unless someone changed the
+   name in the meantime. Shop names after " | " or " – " are dropped. */
+const metaCache = new Map();
+async function fetchMeta(link) {
+  if (!TITLE_API || !link) return { title: "", image: "" };
+  if (metaCache.has(link)) return metaCache.get(link);
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 8000);
   try {
     const r = await fetch(TITLE_API.replace(/\/$/, "") + "/?url=" + encodeURIComponent(link), { signal: ctl.signal });
-    const t = r.ok ? cleanTitle((await r.json()).title) : ""; titleCache.set(link, t); return t;
-  } catch { return ""; } finally { clearTimeout(timer); }
+    const j = r.ok ? await r.json() : {}, m = { title: cleanTitle(j.title), image: safeLink(j.image) || "" };
+    if (r.ok) metaCache.set(link, m); return m;
+  } catch { return { title: "", image: "" }; } finally { clearTimeout(timer); }
 }
+const fetchTitle = async link => (await fetchMeta(link)).title;
 const cleanTitle = t => String(t || "").split(/\s+[|–—·]\s+|\s+-\s+|\s+:\s+(?=[^:]*$)/)[0].replace(/\s+/g, " ").trim().slice(0, 60);
-async function renameFromTitle(listId, id, autoName, link) {
-  const title = await fetchTitle(link); if (!title || title === autoName) return;
+async function enrichFromLink(listId, id, autoName, link, rename) {
+  const { title, image } = await fetchMeta(link);
   const now = cur.id === listId ? cur.items.find(i => i.id === id) : null;
-  if (cur.id === listId && (!now || now.name !== autoName)) return; // deleted or renamed meanwhile
-  const g = guess(title), upd = { name: title };
-  if (now && now.cat === "other") { upd.cat = g.cat; upd.icon = g.icon; }
+  if (cur.id === listId && (!now || now.link !== link)) return; // deleted or link changed meanwhile
+  const upd = {};
+  if (image && now?.img !== image) upd.img = image;
+  if (rename && title && title !== autoName && (!now || now.name === autoName)) {
+    upd.name = title;
+    if (now && now.cat === "other") { const g = guess(title); upd.cat = g.cat; upd.icon = g.icon; }
+  }
+  if (!Object.keys(upd).length) return;
   if (now) { cur.items = cur.items.map(i => i.id === id ? { ...i, ...upd } : i); render(); }
   await updateDoc(doc(db, "lists", listId, "items", id), upd).catch(() => {});
+  if (upd.img && now) await updateDoc(doc(db, "lists", listId), rememberUpd({ ...now, ...upd }, false)).catch(() => {});
+}
+// The item's picture: the product photo when it has one (falls back to the emoji if it won't load).
+const badPics = new Set(); // photos that didn't load: emoji from then on, no retry on every redraw
+function itemPic(i, cls = "item-ico") {
+  const emoji = i.icon || CAT_ICON[i.cat] || "🛒", src = i.img && safeLink(i.img);
+  if (!src || badPics.has(src)) return h("span", { class: cls, "aria-hidden": "true", text: emoji });
+  const img = h("img", { class: "pic", src, alt: "", loading: "lazy", decoding: "async", referrerpolicy: "no-referrer", draggable: "false" });
+  const box = h("span", { class: cls + " has-pic", "aria-hidden": "true" }, img);
+  img.onerror = () => { badPics.add(src); box.classList.remove("has-pic"); box.textContent = emoji; };
+  return box;
 }
 /* ---------- your own emojis ----------
    An emoji picked by hand is remembered for that item name, so a word Cartly doesn't know only needs
@@ -459,7 +478,9 @@ async function addItem(text, pickedIcon, pickedCat) {
   const k = itemKey(name), dup = onList(k);
   if (dup) { // already on the list: update amount / link instead of a second row
     const upd = {}; if (qty && qty !== dup.qty) upd.qty = qty; if (typedLink && typedLink !== dup.link) upd.link = typedLink;
+    if (upd.link) upd.img = "";
     if (Object.keys(upd).length) await updateDoc(doc(db, "lists", cur.id, "items", dup.id), upd);
+    if (upd.link) enrichFromLink(cur.id, dup.id, dup.name, upd.link, false);
     ui.justAdded = [...(ui.justAdded || []), tr("item.alreadyShort", { name: dup.name })]; render(); revealItem(dup.id); return;
   }
   const r = recentFor(name), g = guess(name);
@@ -467,10 +488,11 @@ async function addItem(text, pickedIcon, pickedCat) {
   if (pickedIcon) rememberMyIcon(name, pickedIcon);
   if (pickedCat) { rememberMyCat(name, pickedCat); item.catSet = true; }
   const link = typedLink || safeLink(r?.link); if (link) item.link = link; // a remembered link comes back with the item
+  if (link && link === safeLink(r?.link) && safeLink(r?.img) && !pickedIcon) item.img = r.img; // and its photo
   if (r?.name && itemKey(r.name) === k) item.name = r.name; // keep the spelling the list already uses
   const id = rid(16), l = cur.list;
   cur.items = [...cur.items, { id, ...item }]; ui.justAdded = [...(ui.justAdded || []), (item.icon ? item.icon + " " : "") + item.name]; render(); revealItem(id); // show at once; the snapshot confirms
-  if (fromLink && item.link) renameFromTitle(l.id, id, item.name, item.link); // the real page title, when it arrives
+  if (item.link && (fromLink || (!item.img && !pickedIcon))) enrichFromLink(l.id, id, item.name, item.link, fromLink); // real page title and photo, when they arrive
   await setDoc(doc(db, "lists", l.id, "items", id), item);
   await updateDoc(doc(db, "lists", l.id), { ...rememberUpd(item), ...(pickedIcon ? iconUpd(l, item.name, pickedIcon) : {}), touchedAt: Date.now() }).catch(() => {});
 }
@@ -536,11 +558,17 @@ async function clearCart() {
 async function saveEdit(i, f) {
   const name = f.ename.value.trim(); if (!name) return;
   const item = { name, qty: f.eqty.value.trim(), cat: catFromInput(f.ecat.value) || i.cat || "other", icon: f.dataset.icon || i.icon, link: safeLink(f.elink.value) };
+  // The photo goes with the link (a new link fetches a new one); an emoji picked by hand replaces it.
+  const linkChanged = item.link !== (i.link || ""), pickedIcon = !!ui.editIcon;
+  item.img = linkChanged || pickedIcon ? "" : (i.img || "");
+  const refetch = item.link && linkChanged && !pickedIcon;
   if (item.cat !== i.cat) { rememberMyCat(name, item.cat); item.catSet = true; }
   if (item.icon !== i.icon) rememberMyIcon(name, item.icon);
+  cur.items = cur.items.map(x => x.id === i.id ? { ...x, ...item } : x);
   ui.edit = null; ui.editIcon = null; ui.editCat = null; ui.editPicker = null; render();
   await updateDoc(doc(db, "lists", cur.id, "items", i.id), item);
   await updateDoc(doc(db, "lists", cur.id), { ...rememberUpd(item, false), ...(item.icon !== i.icon ? iconUpd(cur.list, name, item.icon) : {}) }).catch(() => {});
+  if (refetch) enrichFromLink(cur.id, i.id, name, item.link, false);
 }
 
 /* ---------- swipe (left = delete, right = edit) and long press (hold) ---------- */
@@ -867,7 +895,7 @@ function itemRow(i, l) {
   const edit = () => { ui.edit = i.id; ui.editIcon = null; ui.editCat = null; ui.editPicker = null; render(); };
   const fg = h("div", { class: "item-fg" + (i.done ? " done" : ""), role: "button", tabindex: "0", "aria-label": tr("edit.title") + ": " + i.name,
       onclick: edit, onkeydown: e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); edit(); } } },
-    h("span", { class: "item-ico", "aria-hidden": "true", text: i.icon || CAT_ICON[i.cat] || "🛒" }),
+    itemPic(i),
     h("span", { class: "grow item-name" }, i.name,
       i.by && i.by !== me.uid && !i.done ? h("span", { class: "muted small by", text: " · " + memberName(l, i.by) }) : null),
     qtyBox(i),
@@ -1000,7 +1028,8 @@ function editSheet(i) {
     // No field titles: each placeholder says what the field is for (aria-label keeps it for screen readers).
     h("div", { class: "row edit-main" },
       h("button", { type: "button", class: "ico-btn edit-ico" + (ui.editPicker === "icon" ? " on" : ""), "aria-label": tr("icon.change"), title: tr("icon.change"),
-        "aria-expanded": String(ui.editPicker === "icon"), onclick: () => toggle("icon") }, f.dataset.icon || iconFor(i.name, recentFor(i.name))),
+        "aria-expanded": String(ui.editPicker === "icon"), onclick: () => toggle("icon") },
+        i.img && !ui.editIcon ? itemPic(i, "edit-pic") : (f.dataset.icon || iconFor(i.name, recentFor(i.name)))),
       h("input", { id: "ename", name: "ename", class: "grow", value: i.name, required: true, maxlength: 60, placeholder: tr("edit.namePh"), "aria-label": tr("edit.name") }),
       h("input", { id: "eqty", name: "eqty", class: "eqty", value: i.qty || "", maxlength: 16, placeholder: tr("edit.qtyPh"), "aria-label": tr("edit.qty") })),
     ...(ui.editPicker === "icon" ? [picker] : []),

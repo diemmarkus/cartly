@@ -107,6 +107,12 @@ button.ghost.lang{font-family:var(--mono);font-size:12px;letter-spacing:.06em;pa
 .edit-tick.on .tick{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .item-fg.done .item-name{color:var(--done);text-decoration:line-through;text-decoration-thickness:1.5px}
 .item-fg.done .item-ico{opacity:.5;filter:grayscale(.6)}
+.has-pic{display:grid;place-items:center}
+.has-pic .pic{display:block;object-fit:contain;background:#fff;border-radius:7px;-webkit-user-drag:none;user-select:none;pointer-events:none}
+.item-ico.has-pic{width:32px;height:32px;margin:-4px -2px}
+.item-ico.has-pic .pic{width:32px;height:32px}
+.edit-pic.has-pic .pic{width:44px;height:44px;border-radius:9px}
+.edit-pic:not(.has-pic){font-size:26px}
 .item-fg.done .qty{background:none;color:var(--done)}
 .swipe-bg{position:absolute;inset:0;display:flex;align-items:center;padding:0 18px;font-weight:600;font-size:14px;opacity:0;color:#fff}
 .swipe-bg.left{justify-content:flex-end;background:var(--danger)}

@@ -1,6 +1,6 @@
 # Title fetcher (Cloudflare Worker)
 
-Browsers can't read other sites' pages (CORS), so Cartly asks this tiny worker for a page's title when a link is pasted without a name.
+Browsers can't read other sites' pages (CORS), so Cartly asks this tiny worker for a page's title (when a link is pasted without a name) and its product photo (shown in place of the item's emoji).
 
 1. Sign up at [dash.cloudflare.com](https://dash.cloudflare.com) (free plan, 100,000 requests a day).
 2. **Workers & Pages → Create → Create Worker** → name it `cartly` → **Deploy**.
