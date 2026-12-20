@@ -1,0 +1,6 @@
+# Cloudflare Workers Builds deploys from the repo root: this deploys only the title fetcher
+# (tools/title-worker/worker.js), not the app files. The app itself is served by GitHub Pages.
+name = "cartly"
+main = "tools/title-worker/worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
