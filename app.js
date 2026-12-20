@@ -1,7 +1,7 @@
-import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=69";
-import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=69";
-import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=69";
-import { legalDoc } from "./legal.js?v=69";
+import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=72";
+import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=72";
+import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=72";
+import { legalDoc } from "./legal.js?v=72";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -561,7 +561,7 @@ async function clearCart() {
 }
 async function saveEdit(i, f) {
   const name = f.ename.value.trim(); if (!name) return;
-  const item = { name, qty: f.eqty.value.trim(), cat: catFromInput(f.ecat.value) || i.cat || "other", icon: f.dataset.icon || i.icon, link: safeLink(f.elink.value) };
+  const item = { name, qty: f.eqty.value.trim(), cat: catFromInput(f.ecat.value) || i.cat || "other", icon: f.dataset.icon || i.icon, link: safeLink(f.elink.value), label: f.elabel.value.trim().replace(/\s+/g, " ").slice(0, 20) };
   // The photo goes with the link (a new link fetches a new one); an emoji picked by hand replaces it.
   const linkChanged = item.link !== (i.link || ""), pickedIcon = !!ui.editIcon;
   item.img = linkChanged || pickedIcon ? "" : (i.img || "");
@@ -569,7 +569,7 @@ async function saveEdit(i, f) {
   if (item.cat !== i.cat) { rememberMyCat(name, item.cat); item.catSet = true; }
   if (item.icon !== i.icon) rememberMyIcon(name, item.icon);
   cur.items = cur.items.map(x => x.id === i.id ? { ...x, ...item } : x);
-  ui.edit = null; ui.editIcon = null; ui.editCat = null; ui.editPicker = null; render();
+  ui.edit = null; ui.editIcon = null; ui.editPicker = null; render();
   await updateDoc(doc(db, "lists", cur.id, "items", i.id), item);
   await updateDoc(doc(db, "lists", cur.id), { ...rememberUpd(item, false), ...(item.icon !== i.icon ? iconUpd(cur.list, name, item.icon) : {}) }).catch(() => {});
   if (refetch) enrichFromLink(cur.id, i.id, name, item.link, false);
@@ -896,12 +896,13 @@ async function setQty(i, n) {
 }
 function itemRow(i, l) {
   // Tap the row to edit it (the edit sheet also has the tick); swipe right to tick it off, swipe left to delete.
-  const edit = () => { ui.edit = i.id; ui.editIcon = null; ui.editCat = null; ui.editPicker = null; render(); };
+  const edit = () => { ui.edit = i.id; ui.editIcon = null; ui.editPicker = null; render(); };
   const fg = h("div", { class: "item-fg" + (i.done ? " done" : ""), role: "button", tabindex: "0", "aria-label": tr("edit.title") + ": " + i.name,
       onclick: edit, onkeydown: e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); edit(); } } },
     itemPic(i),
     h("span", { class: "grow item-name" }, i.name,
       i.by && i.by !== me.uid && !i.done ? h("span", { class: "muted small by", text: " · " + memberName(l, i.by) }) : null),
+    i.label ? h("span", { class: "tag", text: i.label, title: i.label }) : null,
     qtyBox(i),
     i.link ? h("a", { class: "item-link", href: i.link, target: "_blank", rel: "noopener noreferrer", title: i.link, "aria-label": tr("item.openLink", { host: linkHost(i.link) }),
       onclick: e => e.stopPropagation(), onpointerdown: e => e.stopPropagation() }) : null);
@@ -1001,25 +1002,34 @@ function revealItem(id) {
 function openAdd() { ui.adding = true; ui.addAnim = true; ui.justAdded = []; render(); ui.addAnim = false; setTimeout(() => $("#qadd")?.focus(), 30); }
 
 function editSheet(i) {
-  const close = () => { ui.edit = null; ui.editIcon = null; ui.editCat = null; ui.editPicker = null; render(); };
+  const close = () => { ui.edit = null; ui.editIcon = null; ui.editPicker = null; render(); };
   const f = h("form", { class: "panel sheet edit", onsubmit: e => { e.preventDefault(); saveEdit(i, e.target); } });
   f.dataset.icon = ui.editIcon || i.icon || "";
-  const cat = ui.editCat || i.cat || "other";
-  // Tap the emoji or the category to change it; one picker open at a time ("icon" | "cat").
+  const cat = i.cat || "other";
+  // Tap the emoji to change it.
   const toggle = which => { ui.editPicker = ui.editPicker === which ? null : which; render(); };
-  const pickCat = c => { ui.editCat = c; ui.editPicker = null; render(); };
-  let picker = null;
-  if (ui.editPicker === "icon") picker = iconPicker(f.dataset.icon, ic => { f.dataset.icon = ui.editIcon = ic; ui.editPicker = null; render(); });
-  else if (ui.editPicker === "cat") {
-    const { onList, all } = catOptions();
-    const addNew = () => { const v = catFromInput($("#ecatnew")?.value); if (v) pickCat(v); };
-    picker = h("div", { class: "cat-choose" },
-      h("div", { class: "cat-list", role: "listbox", "aria-label": tr("edit.aisle") }, [...new Set([cat, ...all])].map(c => h("button", { type: "button", class: "chip" + (cat === c ? " on" : "") + (onList.has(c) ? " here" : ""),
-        role: "option", "aria-selected": String(cat === c), onclick: () => pickCat(c) }, catLabel(c)))),
-      h("div", { class: "row" }, h("input", { id: "ecatnew", class: "grow", maxlength: 30, placeholder: tr("move.new"), "aria-label": tr("move.new"), autocomplete: "off",
-        onkeydown: e => { if (e.key === "Enter") { e.preventDefault(); addNew(); } } }),
-        h("button", { type: "button", class: "primary", onclick: addNew }, "OK")));
-  }
+  const picker = ui.editPicker === "icon" ? iconPicker(f.dataset.icon, ic => { f.dataset.icon = ui.editIcon = ic; ui.editPicker = null; render(); }) : null;
+  // Category and label: plain text fields. While one has focus, matching suggestions show as chips below
+  // (categories: this list's first, then the aisles, your own; labels: the ones used on this list).
+  // Tapping one fills the field. Updated in place, no redraw, so the keyboard stays up.
+  const sugField = (input, options, here = new Set()) => {
+    const box = h("div", { class: "cat-list cat-sugs", role: "listbox", "aria-label": input.getAttribute("aria-label"), hidden: true });
+    const show = () => {
+      const q = input.value.trim().toLowerCase();
+      const opts = options().filter(o => { const l = o.toLowerCase(); return (!q || l.includes(q)) && l !== q; }).slice(0, 12);
+      box.replaceChildren(...opts.map(o => h("button", { type: "button", class: "chip" + (here.has(o) ? " here" : ""), role: "option", onpointerdown: e => e.preventDefault(),
+        onclick: () => { input.value = o; box.hidden = true; } }, o)));
+      box.hidden = !opts.length;
+    };
+    input.addEventListener("focus", show); input.addEventListener("input", show);
+    input.addEventListener("blur", () => setTimeout(() => { box.hidden = true; }, 150));
+    return box;
+  };
+  const catIn = h("input", { id: "ecat", name: "ecat", class: "grow", value: catLabel(cat), maxlength: 30, placeholder: tr("cat.typePh"), "aria-label": tr("edit.aisle"), autocomplete: "off", autocapitalize: "sentences" });
+  const { onList: catsHere, all: catsAll } = catOptions();
+  const catSugs = sugField(catIn, () => catsAll.map(catLabel), new Set([...catsHere].map(catLabel)));
+  const labIn = h("input", { id: "elabel", name: "elabel", class: "elabel", value: i.label || "", maxlength: 20, placeholder: tr("edit.labelPh"), "aria-label": tr("edit.label"), autocomplete: "off", autocapitalize: "sentences" });
+  const labSugs = sugField(labIn, () => [...new Set(cur.items.map(x => x.label).filter(Boolean))].sort((a, b) => a.localeCompare(b, locale())));
   f.append(
     h("div", { class: "sheet-head" },
       h("button", { type: "button", class: "ghost x", "aria-label": tr("cancel"), onclick: close }, iconEl("close")),
@@ -1030,7 +1040,7 @@ function editSheet(i) {
       h("i", { style: "flex:1 1 0" }),
       svgBtn({ type: "button", class: "ghost x share-item", "aria-label": tr("item.share"), title: tr("item.share"), onclick: () => shareItem(f) }, navigator.share ? ICON_SHARE : ICON_COPY),
       h("button", { class: "primary", type: "submit" }, tr("save"))),
-    // No field titles: each placeholder says what the field is for (aria-label keeps it for screen readers).
+    // Placeholders say what each field is for (aria-label keeps the name for screen readers).
     h("div", { class: "row edit-main" },
       h("button", { type: "button", class: "ico-btn edit-ico" + (ui.editPicker === "icon" ? " on" : ""), "aria-label": tr("icon.change"), title: tr("icon.change"),
         "aria-expanded": String(ui.editPicker === "icon"), onclick: () => toggle("icon") },
@@ -1039,10 +1049,8 @@ function editSheet(i) {
       h("input", { id: "eqty", name: "eqty", class: "eqty", value: i.qty || "", maxlength: 16, placeholder: tr("edit.qtyPh"), "aria-label": tr("edit.qty") })),
     ...(ui.editPicker === "icon" ? [picker] : []),
     h("input", { id: "elink", name: "elink", type: "url", inputmode: "url", value: i.link || "", placeholder: tr("edit.linkPh"), "aria-label": tr("edit.link"), maxlength: 500, autocomplete: "off" }),
-    h("input", { type: "hidden", name: "ecat", value: catLabel(cat) }),
-    h("button", { type: "button", class: "select-btn" + (ui.editPicker === "cat" ? " on" : ""), id: "ecatbtn", "aria-label": tr("cat.change"), "aria-expanded": String(ui.editPicker === "cat"), onclick: () => toggle("cat") },
-      h("span", { class: "grow", text: catLabel(cat) }), iconEl("chevron", "chev", 18)),
-    ...(ui.editPicker === "cat" ? [picker] : []));
+    h("div", { class: "row" }, catIn, labIn),
+    catSugs, labSugs);
   return h("div", { class: "sheet-wrap", onclick: e => { if (e.target === e.currentTarget) close(); } }, f);
 }
 
@@ -1134,10 +1142,12 @@ function listView() {
   const admin = l.createdBy === me.uid;
   // Where rows sit on screen (ticked rows linger in place for a moment, see toggleDone).
   const open = cur.items.filter(i => !sitsInCart(i)), done = cur.items.filter(sitsInCart).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
-  // Group open items by aisle, in shopping order; inside an aisle, oldest first (the order they were added).
+  // Group open items by aisle, in shopping order; inside an aisle, A–Z.
   // Built-in aisles in shopping order, your own categories (A–Z) just before "Other".
   const order = [...CATS.filter(c => c !== "other"), ...[...new Set(open.map(i => i.cat).filter(c => c && !CATS.includes(c)))].sort((a, b) => a.localeCompare(b, locale())), "other"];
-  const groups = order.map(c => [c, open.filter(i => (i.cat || "other") === c).sort((a, b) => (a.at || 0) - (b.at || 0))]).filter(([, g]) => g.length);
+  // Inside a category: A–Z by name (numbers in names sort naturally).
+  const byName = (a, b) => a.name.localeCompare(b.name, locale(), { sensitivity: "base", numeric: true });
+  const groups = order.map(c => [c, open.filter(i => (i.cat || "other") === c).sort(byName)]).filter(([, g]) => g.length);
   const share = async () => {
     const url = inviteLink(l.code), text = tr("invite.text", { name: l.name });
     if (navigator.share) { try { await navigator.share({ title: "Cartly", text, url }); } catch {} }

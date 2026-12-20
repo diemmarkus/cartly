@@ -356,11 +356,10 @@ html{scrollbar-gutter:stable}
 .edit-main{align-items:center}
 .edit-main .edit-ico{width:48px;height:48px;font-size:26px;flex:none}
 .edit-main .eqty{flex:0 1 96px;min-width:0}
-.select-btn{padding:9px 10px;display:flex;align-items:center;gap:8px;width:100%;text-align:left;font-weight:400;color:var(--ink);background:var(--bg);border:1px solid var(--line)}
-.select-btn .chev{transform:rotate(90deg);transition:transform .15s;color:var(--muted)}
-.select-btn.on{border-color:var(--accent-text)}
-.select-btn.on .chev{transform:rotate(-90deg)}
-.cat-choose{display:flex;flex-direction:column;gap:10px}
 .sheet-head .edit-tick{color:var(--muted);margin-left:-4px}.sheet-head .edit-tick.on{color:var(--accent-text)}
 .sheet.edit .sheet-head h2{white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .sheet.edit .sheet-head{gap:2px}.sheet.edit .sheet-head h2{margin-left:4px}.sheet.edit .sheet-head .primary{margin-left:6px;padding:9px 12px}
+.cat-sugs{margin-top:-4px}
+.edit .elabel{flex:0 1 130px;min-width:0}
+.tag{font-size:12px;font-weight:500;color:var(--muted);border:1px solid var(--line);border-radius:99px;padding:2px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:38%;flex:none}
+.item-fg.done .tag{opacity:.6}
