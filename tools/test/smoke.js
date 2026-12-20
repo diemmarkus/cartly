@@ -24,7 +24,9 @@ fs.mkdirSync(OUT, { recursive: true });
     r.fulfill({ path: path.join(ROOT, rel) });
   });
   await p.route("http://title.local/**", r => {
-    const u = new URL(r.request().url()).searchParams.get("url");
+    const q = new URL(r.request().url());
+    if (q.pathname === "/icon") return r.fulfill({ contentType: "image/png", path: path.join(STUBS, "product.png") }); // shop icon
+    const u = q.searchParams.get("url");
     r.fulfill({ json: { title: u.includes("billa") ? "Clever Vollmilch 3,5% 1l | BILLA Online Shop" : "",
       image: u.includes("billa") ? "http://img.local/milk.png" : u.includes("filter") ? "http://img.local/missing.png" : "" }, headers: { "Access-Control-Allow-Origin": "*" } });
   });
@@ -218,6 +220,12 @@ fs.mkdirSync(OUT, { recursive: true });
       && await p.$eval(".item-fg:has-text('Clever Vollmilch') .item-ico", e => e.classList.contains("has-pic") && e.querySelector("img").naturalWidth > 0));
     ok("a photo that won't load falls back to the emoji", kf?.img === "http://img.local/missing.png"
       && await p.$eval(".item-fg:has-text('Kaffeefilter') .item-ico", e => !e.querySelector("img") && /\p{Extended_Pictographic}/u.test(e.textContent)));
+    { await p.click(".tab--add"); await p.waitForTimeout(300);
+      await p.fill("#qadd", "Tee https://tee.example/gruentee"); await p.keyboard.press("Enter"); await p.waitForTimeout(500);
+      await p.click(".sheet-head .x"); await p.waitForTimeout(300);
+      const tee = await p.evaluate(() => [...window.__store].find(([k, v]) => k.startsWith("lists/l1/items/") && v.name === "Tee")?.[1]);
+      ok("no product photo → the shop's icon instead", tee?.img === "http://title.local/icon?host=tee.example"
+        && await p.$eval(".item-fg:has-text('Tee') .item-ico", e => e.classList.contains("has-pic") && e.querySelector("img").naturalWidth > 0)); }
     ok("the photo is remembered with the link", await p.evaluate(() => Object.values(window.__store.get("lists/l1").recents || {}).some(r => r.img === "http://img.local/milk.png")));
     ok("more than 5 items → grouped by aisle, headings without emojis", (await p.$$(".aisle h3")).length >= 3 && !/\p{Extended_Pictographic}/u.test(await p.$$eval(".aisle h3", e => e.map(x => x.textContent).join(""))));
     await shot("links");

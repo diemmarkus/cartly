@@ -1,5 +1,7 @@
 // Cartly title fetcher — a tiny Cloudflare Worker (free plan).
-// GET https://<worker>/?url=https://shop.example/product → { "title": "Product name", "image": "https://…/photo.jpg" }
+// GET https://<worker>/?url=https://shop.example/product → { "title": "Product name", "image": "https://…/photo.jpg", "icon": "https://…/apple-touch-icon.png" }
+// GET https://<worker>/icon?host=shop.example → that site's icon (via DuckDuckGo's icon service; only the domain is sent),
+//   for shops that block the page itself. Images load without an Origin header, so this path answers everyone.
 // Reads only the start of the page (og:title, twitter:title or <title>; og:image, twitter:image,
 // JSON-LD product image, Amazon's main photo) and keeps nothing.
 // Only answers pages served from ALLOWED_ORIGINS, so other sites can't use it.
@@ -9,6 +11,8 @@ const MAX_BYTES = 300_000, MAX_BYTES_IMAGE = 900_000; // product photos can sit 
 
 export default {
   async fetch(req) {
+    const u = new URL(req.url);
+    if (u.pathname === "/icon") return siteIcon(u.searchParams.get("host") || "");
     const origin = req.headers.get("Origin") || "";
     const cors = {
       "Access-Control-Allow-Origin": ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0],
@@ -25,8 +29,8 @@ export default {
     try {
       // Some shops answer bots with a wall ("Just a moment...", "Access denied"): then there's nothing to use.
       const r = await read(target, BROWSER_UA);
-      if (!r || r.blocked) return json({ title: "", image: "" });
-      return json({ title: r.title, image: r.image });
+      if (!r || r.blocked) return json({ title: "", image: "", icon: "" });
+      return json({ title: r.title, image: r.image, icon: r.icon });
     } catch { return json({ title: "", image: "" }); }
   },
 };
@@ -56,8 +60,10 @@ async function read(target, ua) {
     const title = pickTitle(html);
     if (!res.ok || BLOCKED.test(title)) return { title: "", image: "", blocked: true };
     // Some shops (Amazon) give bots only a stand-in: the shop's name and logo, "Check this out on Amazon".
-    const site = metaOf(html, "og:site_name").trim().toLowerCase(), image = pickImage(html, res.url || target.href);
-    return { title: GENERIC.test(title) || title.toLowerCase() === site ? "" : title, image: GENERIC_IMG.test(image) ? "" : image };
+    const base = res.url || target.href, site = metaOf(html, "og:site_name").trim().toLowerCase(), image = pickImage(html, base);
+    const generic = GENERIC_IMG.test(image) && !/favicon/i.test(image);
+    return { title: GENERIC.test(title) || title.toLowerCase() === site ? "" : title, image: GENERIC_IMG.test(image) ? "" : image,
+      icon: pickIcon(html, base) || (generic ? image : "") }; // a shop logo stands in when there's no product photo
   } catch { return null; }
 }
 
@@ -89,6 +95,27 @@ function pickImage(html, base) {
     const u = new URL(decode(src.trim()), base);
     return /^https?:$/.test(u.protocol) && u.href.length <= 600 ? u.href.replace(/^http:/, "https:") : "";
   } catch { return ""; }
+}
+// The site's own icon: the biggest apple-touch-icon or icon link. Absolute https only.
+function pickIcon(html, base) {
+  let best = "", size = -1;
+  for (const tag of html.match(/<link[^>]+rel=["'][^"']*(?:apple-touch-icon|icon)[^"']*["'][^>]*>/gi) || []) {
+    const href = tag.match(/href=["']([^"']+)["']/i)?.[1]; if (!href || /mask-icon/i.test(tag)) continue;
+    const n = +(tag.match(/sizes=["'](\d+)x\d+/i)?.[1] || (/apple-touch-icon/i.test(tag) ? 180 : /\.svg/i.test(href) ? 512 : 16));
+    if (n > size) { size = n; best = href; }
+  }
+  if (!best) return "";
+  try { const u = new URL(decode(best.trim()), base); return u.protocol === "https:" && u.href.length <= 600 ? u.href : ""; } catch { return ""; }
+}
+async function siteIcon(host) {
+  host = host.toLowerCase().replace(/^www\./, "");
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(host) || host.length > 100) return new Response("", { status: 400 });
+  try {
+    const r = await fetch(`https://icons.duckduckgo.com/ip3/${host}.ico`, { cf: { cacheTtl: 604800, cacheEverything: true } });
+    const type = r.headers.get("Content-Type") || "";
+    if (!r.ok || !type.startsWith("image/")) return new Response("", { status: 404 });
+    return new Response(r.body, { headers: { "Content-Type": type, "Cache-Control": "public, max-age=604800", "Access-Control-Allow-Origin": "*" } });
+  } catch { return new Response("", { status: 502 }); }
 }
 function ldImage(d, depth = 0) {
   if (!d || depth > 4) return "";

@@ -1,7 +1,7 @@
-import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=68";
-import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=68";
-import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=68";
-import { legalDoc } from "./legal.js?v=68";
+import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=69";
+import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=69";
+import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=69";
+import { legalDoc } from "./legal.js?v=69";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -371,25 +371,27 @@ function parseEntry(text) {
    name in the meantime. Shop names after " | " or " – " are dropped. */
 const metaCache = new Map();
 async function fetchMeta(link) {
-  if (!TITLE_API || !link) return { title: "", image: "" };
+  if (!TITLE_API || !link) return { title: "", image: "", icon: "" };
   if (metaCache.has(link)) return metaCache.get(link);
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 8000);
   try {
     const r = await fetch(TITLE_API.replace(/\/$/, "") + "/?url=" + encodeURIComponent(link), { signal: ctl.signal });
-    const j = r.ok ? await r.json() : {}, m = { title: cleanTitle(j.title), image: safeLink(j.image) || "" };
+    const j = r.ok ? await r.json() : {}, m = { title: cleanTitle(j.title), image: safeLink(j.image) || "", icon: safeLink(j.icon) || "" };
     if (r.ok) metaCache.set(link, m); return m;
-  } catch { return { title: "", image: "" }; } finally { clearTimeout(timer); }
+  } catch { return { title: "", image: "", icon: "" }; } finally { clearTimeout(timer); }
 }
 const fetchTitle = async link => (await fetchMeta(link)).title;
 // Stand-in titles that say nothing about the product.
 const GENERIC_TITLE = /^(amazon(\.[a-z.]+)?|(check|look at|see) (this|it|out)\b.*\bamazon\b.*|schau dir .*\bamazon\b.*|.*\b(gefunden|found)\b.*\bamazon\b.*)$/i;
 const cleanTitle = t => String(t || "").split(/\s+[|–—·]\s+|\s+-\s+|\s+:\s+(?=[^:]*$)/)[0].replace(/\s+/g, " ").trim().replace(GENERIC_TITLE, "").replace(/\s+(online\s+)?(bestellen|kaufen|günstig kaufen|buy online|order online)$/i, "").slice(0, 60);
 async function enrichFromLink(listId, id, autoName, link, rename) {
-  const { title, image } = await fetchMeta(link);
+  const { title, image, icon } = await fetchMeta(link);
+  // No product photo (shops like Amazon or Müller don't give one out): the shop's icon instead of the emoji.
+  const host = linkHost(link), pic = image || icon || (TITLE_API && host ? TITLE_API.replace(/\/$/, "") + "/icon?host=" + encodeURIComponent(host) : "");
   const now = cur.id === listId ? cur.items.find(i => i.id === id) : null;
   if (cur.id === listId && (!now || now.link !== link)) return; // deleted or link changed meanwhile
   const upd = {};
-  if (image && now?.img !== image) upd.img = image;
+  if (pic && now?.img !== pic) upd.img = pic;
   if (rename && title && title !== autoName && (!now || now.name === autoName)) {
     upd.name = title;
     if (now && now.cat === "other") { const g = guess(title); upd.cat = g.cat; upd.icon = g.icon; }
