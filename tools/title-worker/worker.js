@@ -35,6 +35,9 @@ const BROWSER_UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, l
 // Bot walls and error pages: their title would only be wrong, so they give no title and no photo.
 const BLOCKED = /just a moment|attention required|access denied|zugriff (blockiert|verweigert)|are you a robot|captcha|forbidden|robot check|seite wurde nicht gefunden|page not found|not found|nicht gefunden/i;
 
+const GENERIC = /^(amazon(\.[a-z.]+)?|check (this|it) out on amazon.*|schau dir (das|dies) auf amazon an.*|online-?shop)$/i;
+const GENERIC_IMG = /\/share-icons\/|previewdoh|[/_-]logo[^/]*\.(svg|png|jpe?g|webp)(\?|$)|favicon/i;
+
 async function read(target, ua) {
   try {
     const res = await fetch(target.href, { redirect: "follow", headers: {
@@ -52,7 +55,9 @@ async function read(target, ua) {
     reader.cancel().catch(() => {});
     const title = pickTitle(html);
     if (!res.ok || BLOCKED.test(title)) return { title: "", image: "", blocked: true };
-    return { title, image: pickImage(html, res.url || target.href) };
+    // Some shops (Amazon) give bots only a stand-in: the shop's name and logo, "Check this out on Amazon".
+    const site = metaOf(html, "og:site_name").trim().toLowerCase(), image = pickImage(html, res.url || target.href);
+    return { title: GENERIC.test(title) || title.toLowerCase() === site ? "" : title, image: GENERIC_IMG.test(image) ? "" : image };
   } catch { return null; }
 }
 
