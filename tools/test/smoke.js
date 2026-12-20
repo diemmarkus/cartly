@@ -20,7 +20,7 @@ fs.mkdirSync(OUT, { recursive: true });
     const rel = new URL(r.request().url()).pathname.replace(/^\//, "") || "index.html";
     if (rel === "sw.js") return r.fulfill({ status: 404, body: "" });
     // Turn on the page-title lookup against a fake title fetcher.
-    if (rel === "firebase-config.js") return r.fulfill({ contentType: "text/javascript", body: fs.readFileSync(path.join(ROOT, rel), "utf8").replace('TITLE_API = ""', 'TITLE_API = "http://title.local"') });
+    if (rel === "firebase-config.js") return r.fulfill({ contentType: "text/javascript", body: fs.readFileSync(path.join(ROOT, rel), "utf8").replace(/TITLE_API = "[^"]*"/, 'TITLE_API = "http://title.local"') });
     r.fulfill({ path: path.join(ROOT, rel) });
   });
   await p.route("http://title.local/**", r => {
