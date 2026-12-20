@@ -1,7 +1,7 @@
-import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=48";
-import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=48";
-import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=48";
-import { legalDoc } from "./legal.js?v=48";
+import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=49";
+import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=49";
+import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=49";
+import { legalDoc } from "./legal.js?v=49";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -449,9 +449,9 @@ const catFor = (name, r) => r?.cat || myCats()[itemKey(name)] || guess(name).cat
 // Your own categories in use on this list (items + remembered), for the suggestions.
 const customCats = () => [...new Set([...cur.items.map(i => i.cat), ...Object.values(cur.list?.recents || {}).map(r => r.cat), ...Object.values(myCats())]
   .filter(c => c && !CATS.includes(c)))].sort((a, b) => a.localeCompare(b, locale()));
-function catField(id, value) {
+function catField(id, value, label) {
   const dl = h("datalist", { id: id + "-opts" }, [...CATS.map(c => tr("cat." + c)), ...customCats()].map(v => h("option", { value: v })));
-  return [h("input", { id, name: id, value: value ? catLabel(value) : "", list: id + "-opts", maxlength: 30, placeholder: tr("cat.typePh"), autocomplete: "off" }), dl];
+  return [h("input", { id, name: id, value: value ? catLabel(value) : "", list: id + "-opts", maxlength: 30, placeholder: tr("cat.typePh"), "aria-label": label, autocomplete: "off" }), dl];
 }
 
 async function addItem(text, pickedIcon, pickedCat) {
@@ -948,12 +948,13 @@ function editSheet(i) {
       h("h2", { class: "grow", text: tr("edit.title") }),
       svgBtn({ type: "button", class: "ghost x share-item", "aria-label": tr("item.share"), title: tr("item.share"), onclick: () => shareItem(f) }, navigator.share ? ICON_SHARE : ICON_COPY),
       h("button", { class: "primary", type: "submit" }, tr("save"))),
+    // No field titles: each placeholder says what the field is for (aria-label keeps it for screen readers).
     h("div", { class: "row" },
-      h("label", { class: "grow" }, tr("edit.name"), h("input", { id: "ename", name: "ename", value: i.name, required: true, maxlength: 60 })),
-      h("label", { style: "flex:0 1 110px" }, tr("edit.qty"), h("input", { id: "eqty", name: "eqty", value: i.qty || "", maxlength: 16, placeholder: "2" }))),
-    h("label", {}, tr("edit.link"), h("input", { id: "elink", name: "elink", type: "url", inputmode: "url", value: i.link || "", placeholder: "https://…", maxlength: 500, autocomplete: "off" })),
-    h("label", {}, tr("edit.aisle"), ...catField("ecat", i.cat)),
-    h("div", {}, h("span", { class: "lbl", text: tr("edit.icon") }), pick));
+      h("input", { id: "ename", name: "ename", class: "grow", value: i.name, required: true, maxlength: 60, placeholder: tr("edit.namePh"), "aria-label": tr("edit.name") }),
+      h("input", { id: "eqty", name: "eqty", style: "flex:0 1 110px;min-width:0", value: i.qty || "", maxlength: 16, placeholder: tr("edit.qtyPh"), "aria-label": tr("edit.qty") })),
+    h("input", { id: "elink", name: "elink", type: "url", inputmode: "url", value: i.link || "", placeholder: tr("edit.linkPh"), "aria-label": tr("edit.link"), maxlength: 500, autocomplete: "off" }),
+    ...catField("ecat", i.cat, tr("edit.aisle")),
+    pick);
   return h("div", { class: "sheet-wrap", onclick: e => { if (e.target === e.currentTarget) { ui.edit = null; ui.editIcon = null; render(); } } }, f);
 }
 
