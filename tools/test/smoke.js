@@ -381,6 +381,10 @@ fs.mkdirSync(OUT, { recursive: true });
     await p.click(".list-row >> text=Party Saturday"); await p.waitForTimeout(600);
     const it = await p.evaluate(() => [...window.__store].find(([k, v]) => k.startsWith("lists/l2/items/") && /Barista/.test(v.name))?.[1]);
     ok("shared item lands on the picked list with its link", (await p.textContent(".list-title")) === "Party Saturday" && it && it.link === "https://shop.example/espresso" && it.qty === "1kg");
+    // The Amazon app: subject "Check this out on Amazon", product name in the text.
+    await p.goto("http://ct.local/index.html?share_title=" + encodeURIComponent("Check this out on Amazon") + "&share_text=" + encodeURIComponent("Barilla Spaghetti n.5, 500g https://amzn.eu/d/abc123"));
+    await p.waitForTimeout(700);
+    ok("Amazon share uses the product name, not 'Check this out on Amazon'", (await p.inputValue("#sname")) === "Barilla Spaghetti n.5, 500g");
   }
   // Dark mode screenshot
   await p.emulateMedia({ colorScheme: "dark" }); await p.goto("http://ct.local/index.html#list-l1"); await p.reload(); await p.waitForTimeout(700); await shot("list-dark");

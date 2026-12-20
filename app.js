@@ -1,7 +1,7 @@
-import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=66";
-import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=66";
-import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=66";
-import { legalDoc } from "./legal.js?v=66";
+import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=67";
+import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=67";
+import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=67";
+import { legalDoc } from "./legal.js?v=67";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -381,7 +381,9 @@ async function fetchMeta(link) {
   } catch { return { title: "", image: "" }; } finally { clearTimeout(timer); }
 }
 const fetchTitle = async link => (await fetchMeta(link)).title;
-const cleanTitle = t => String(t || "").split(/\s+[|–—·]\s+|\s+-\s+|\s+:\s+(?=[^:]*$)/)[0].replace(/\s+/g, " ").trim().slice(0, 60);
+// Stand-in titles that say nothing about the product.
+const GENERIC_TITLE = /^(amazon(\.[a-z.]+)?|check (this|it) out on amazon.*|schau dir (das|dies) auf amazon an.*)$/i;
+const cleanTitle = t => String(t || "").split(/\s+[|–—·]\s+|\s+-\s+|\s+:\s+(?=[^:]*$)/)[0].replace(/\s+/g, " ").trim().replace(GENERIC_TITLE, "").slice(0, 60);
 async function enrichFromLink(listId, id, autoName, link, rename) {
   const { title, image } = await fetchMeta(link);
   const now = cur.id === listId ? cur.items.find(i => i.id === id) : null;
@@ -1212,7 +1214,8 @@ function readShare() {
 // Many apps put the link in "text" instead of "url", and page titles carry the shop's name ("Kaffee 1kg | Shop").
 function shareEntry(raw) {
   const fromText = splitLink(raw.text), link = safeLink(raw.url) || fromText.link;
-  const title = (raw.title || "").split(/\s+[|–—·]\s+|\s+-\s+/)[0].trim();
+  // The Amazon app shares the subject "Check this out on Amazon" and the product name in the text.
+  const title = (raw.title || "").split(/\s+[|–—·]\s+|\s+-\s+/)[0].trim().replace(GENERIC_TITLE, "");
   const name = (title || fromText.text || (link ? nameFromLink(link) : "")).slice(0, 60);
   return { name, link, fromLink: !title && !fromText.text };
 }
