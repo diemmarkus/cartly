@@ -35,7 +35,7 @@ const BROWSER_UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, l
 // Bot walls and error pages: their title would only be wrong, so they give no title and no photo.
 const BLOCKED = /just a moment|attention required|access denied|zugriff (blockiert|verweigert)|are you a robot|captcha|forbidden|robot check|seite wurde nicht gefunden|page not found|not found|nicht gefunden/i;
 
-const GENERIC = /^(amazon(\.[a-z.]+)?|check (this|it) out on amazon.*|schau dir (das|dies) auf amazon an.*|online-?shop)$/i;
+const GENERIC = /^(amazon(\.[a-z.]+)?|(check|look at|see) (this|it|out)\b.*\bamazon\b.*|schau dir .*\bamazon\b.*|.*\b(gefunden|found)\b.*\bamazon\b.*|online-?shop)$/i;
 const GENERIC_IMG = /\/share-icons\/|previewdoh|[/_-]logo[^/]*\.(svg|png|jpe?g|webp)(\?|$)|favicon/i;
 
 async function read(target, ua) {
