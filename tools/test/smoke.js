@@ -301,13 +301,22 @@ fs.mkdirSync(OUT, { recursive: true });
     ok("item saved with your category, remembered on the phone, shown as a heading", sh?.cat === "Drogerie Müller" && (await p.evaluate(() => JSON.parse(localStorage.getItem("ct-cats")).shampoo)) === "Drogerie Müller" && /Drogerie Müller/.test(await p.textContent(".items")));
     const rs = await p.$(".items .item-fg >> text=Shampoo"); await rs.evaluate(e => e.scrollIntoView({ block: "center" })); await p.waitForTimeout(300); const bs = await rs.boundingBox();
     await p.mouse.click(bs.x + 100, bs.y + bs.height / 2); await p.waitForTimeout(400);
-    await p.click("#ecatbtn"); await p.waitForTimeout(150);
-    ok("tapping the category shows a list of categories", (await p.$$(".sheet.edit .cat-choose .cat-list .chip")).length >= 10);
+    ok("category is a plain text field (no dropdown, no datalist)", await p.$("input#ecat:not([list])") !== null && !(await p.$(".sheet.edit datalist")));
+    await p.fill("#ecat", ""); await p.focus("#ecat"); await p.waitForTimeout(100);
+    ok("focusing the category shows suggestions", (await p.$$(".sheet.edit .cat-sugs:not([hidden]) .chip")).length >= 8);
+    await p.type("#ecat", "dai"); await p.waitForTimeout(100);
+    ok("typing filters the suggestions", JSON.stringify(await p.$$eval(".sheet.edit .cat-sugs .chip", e => e.map(x => x.textContent))) === JSON.stringify(["Dairy & eggs"]));
     await shot("edit-cat");
-    await p.fill("#ecatnew", "personal care"); await p.click(".sheet.edit .cat-choose .primary"); await p.waitForTimeout(150);
-    ok("typed category is shown and the list closes", !(await p.$(".sheet.edit .cat-choose")) && /Personal care|Drogerie|care/i.test(await p.textContent("#ecatbtn")));
+    await p.click(".sheet.edit .cat-sugs .chip"); await p.waitForTimeout(100);
+    ok("tapping a suggestion fills the field", (await p.inputValue("#ecat")) === "Dairy & eggs" && await p.$(".sheet.edit .cat-sugs[hidden]") !== null);
+    await p.fill("#ecat", "personal care"); await p.fill("#elabel", "dm");
     await p.click(".sheet.edit button[type=submit]"); await p.waitForTimeout(400);
     ok("typing a built-in category name (any language) maps to that aisle", (await p.evaluate(() => [...window.__store].find(([k, v]) => k.startsWith("lists/l1/items/") && v.name === "Shampoo")[1].cat)) === "care");
+    ok("label is saved and shown on the row's right, like the amount", (await p.evaluate(() => [...window.__store].find(([k, v]) => k.startsWith("lists/l1/items/") && v.name === "Shampoo")[1].label)) === "dm"
+      && (await p.textContent(".items .item-fg:has-text('Shampoo') .tag")) === "dm");
+    await shot("label");
+    { const names = await p.$$eval(".aisle[data-cat]", as => as.map(a => [...a.querySelectorAll(".item-name")].map(n => n.firstChild.textContent)));
+      ok("inside each category, items are sorted A–Z", names.every(g => g.join("|") === [...g].sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base", numeric: true })).join("|"))); }
 
     // Language switch
     await p.click("#acctbtn"); await p.click(".menu-item[lang=de]"); await p.waitForTimeout(200);
@@ -334,7 +343,7 @@ fs.mkdirSync(OUT, { recursive: true });
     ok("a short list has no headings…", !(await p.$(".aisle h3")));
     { const r = await p.$(".items .item-fg >> text=Pizza"); const bb = await r.boundingBox();
       await p.mouse.click(bb.x + 100, bb.y + bb.height / 2); await p.waitForTimeout(400);
-      await p.click("#ecatbtn"); await p.fill("#ecatnew", "Party"); await p.keyboard.press("Enter"); await p.waitForTimeout(150);
+      await p.fill("#ecat", "Party");
       await p.click(".sheet.edit button[type=submit]"); await p.waitForTimeout(400); }
     ok("…until a category is chosen by hand: then headings always show", /Party/.test(await p.textContent(".aisle h3").catch(() => "")));
 
