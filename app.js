@@ -1,7 +1,7 @@
-import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=56";
-import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=56";
-import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=56";
-import { legalDoc } from "./legal.js?v=56";
+import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=63";
+import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=63";
+import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=63";
+import { legalDoc } from "./legal.js?v=63";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -1019,10 +1019,11 @@ function editSheet(i) {
   f.append(
     h("div", { class: "sheet-head" },
       h("button", { type: "button", class: "ghost x", "aria-label": tr("cancel"), onclick: close }, iconEl("close")),
-      h("h2", { class: "grow", text: tr("edit.title") }),
-      // Tick off (or put back) right from the sheet: keeps any edits, closes the sheet, the row then moves like a swipe.
+      h("h2", { text: tr("edit.title") }),
+      // A check mark right next to the title ticks off (or puts back): keeps any edits, closes the sheet, the row then moves like a swipe.
       svgBtn({ type: "button", class: "ghost x edit-tick" + (i.done ? " on" : ""), role: "checkbox", "aria-checked": String(!!i.done), "aria-label": tr(i.done ? "item.untick" : "item.tick"), title: tr(i.done ? "item.untick" : "item.tick"),
-        onclick: () => { if (!f.ename.value.trim()) return; saveEdit(i, f); toggleDone(i); } }, `<span class="tick">${ICON_CHECK}</span>`),
+        onclick: () => { if (!f.ename.value.trim()) return; saveEdit(i, f); toggleDone(i); } }, icon("check", 24, 2.6)),
+      h("i", { style: "flex:1 1 0" }),
       svgBtn({ type: "button", class: "ghost x share-item", "aria-label": tr("item.share"), title: tr("item.share"), onclick: () => shareItem(f) }, navigator.share ? ICON_SHARE : ICON_COPY),
       h("button", { class: "primary", type: "submit" }, tr("save"))),
     // No field titles: each placeholder says what the field is for (aria-label keeps it for screen readers).
