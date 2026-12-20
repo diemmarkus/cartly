@@ -184,6 +184,7 @@ export function safeLink(u) {
 export function nameFromLink(link) {
   try {
     const u = new URL(link);
+    if (/^(amzn\.[a-z.]+|a\.co)$/i.test(u.hostname)) return "Amazon"; // short share links carry only a code
     const parts = u.pathname.split("/").map(p => decodeURIComponent(p).replace(/\.[a-z0-9]{2,5}$/i, "")).filter(p => /[a-zäöüß]{3}/i.test(p) && !/^(p|dp|product|products|produkt|item|artikel|de|en|at|shop)$/i.test(p));
     const best = parts.sort((a, b) => b.length - a.length)[0];
     const text = best ? best.replace(/[-_+]+/g, " ").replace(/\s+/g, " ").trim() : u.hostname.replace(/^www\./, "");

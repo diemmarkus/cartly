@@ -1,7 +1,7 @@
-import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=67";
-import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=67";
-import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=67";
-import { legalDoc } from "./legal.js?v=67";
+import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=68";
+import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=68";
+import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=68";
+import { legalDoc } from "./legal.js?v=68";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -382,8 +382,8 @@ async function fetchMeta(link) {
 }
 const fetchTitle = async link => (await fetchMeta(link)).title;
 // Stand-in titles that say nothing about the product.
-const GENERIC_TITLE = /^(amazon(\.[a-z.]+)?|check (this|it) out on amazon.*|schau dir (das|dies) auf amazon an.*)$/i;
-const cleanTitle = t => String(t || "").split(/\s+[|–—·]\s+|\s+-\s+|\s+:\s+(?=[^:]*$)/)[0].replace(/\s+/g, " ").trim().replace(GENERIC_TITLE, "").slice(0, 60);
+const GENERIC_TITLE = /^(amazon(\.[a-z.]+)?|(check|look at|see) (this|it|out)\b.*\bamazon\b.*|schau dir .*\bamazon\b.*|.*\b(gefunden|found)\b.*\bamazon\b.*)$/i;
+const cleanTitle = t => String(t || "").split(/\s+[|–—·]\s+|\s+-\s+|\s+:\s+(?=[^:]*$)/)[0].replace(/\s+/g, " ").trim().replace(GENERIC_TITLE, "").replace(/\s+(online\s+)?(bestellen|kaufen|günstig kaufen|buy online|order online)$/i, "").slice(0, 60);
 async function enrichFromLink(listId, id, autoName, link, rename) {
   const { title, image } = await fetchMeta(link);
   const now = cur.id === listId ? cur.items.find(i => i.id === id) : null;
@@ -1214,10 +1214,11 @@ function readShare() {
 // Many apps put the link in "text" instead of "url", and page titles carry the shop's name ("Kaffee 1kg | Shop").
 function shareEntry(raw) {
   const fromText = splitLink(raw.text), link = safeLink(raw.url) || fromText.link;
-  // The Amazon app shares the subject "Check this out on Amazon" and the product name in the text.
+  // The Amazon app shares "Check this out at Amazon" (subject or text): that says nothing about the item.
   const title = (raw.title || "").split(/\s+[|–—·]\s+|\s+-\s+/)[0].trim().replace(GENERIC_TITLE, "");
-  const name = (title || fromText.text || (link ? nameFromLink(link) : "")).slice(0, 60);
-  return { name, link, fromLink: !title && !fromText.text };
+  const text = (fromText.text || "").replace(/[\s:]+$/, "").replace(GENERIC_TITLE, "");
+  const name = (title || text || (link ? nameFromLink(link) : "")).slice(0, 60);
+  return { name, link, fromLink: !title && !text };
 }
 function clearShare() { ui.share = null; try { sessionStorage.removeItem(SHARE_KEY); } catch {} }
 async function addSharedTo(listId) {

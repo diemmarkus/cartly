@@ -385,6 +385,9 @@ fs.mkdirSync(OUT, { recursive: true });
     await p.goto("http://ct.local/index.html?share_title=" + encodeURIComponent("Check this out on Amazon") + "&share_text=" + encodeURIComponent("Barilla Spaghetti n.5, 500g https://amzn.eu/d/abc123"));
     await p.waitForTimeout(700);
     ok("Amazon share uses the product name, not 'Check this out on Amazon'", (await p.inputValue("#sname")) === "Barilla Spaghetti n.5, 500g");
+    await p.goto("http://ct.local/index.html?share_title=" + encodeURIComponent("Check this out at Amazon") + "&share_text=" + encodeURIComponent("Check this out at Amazon: https://amzn.eu/d/6Zx1aBcD"));
+    await p.waitForTimeout(700);
+    ok("Amazon share with only a link is named Amazon, not 'Check this out at Amazon'", (await p.inputValue("#sname")) === "Amazon");
   }
   // Dark mode screenshot
   await p.emulateMedia({ colorScheme: "dark" }); await p.goto("http://ct.local/index.html#list-l1"); await p.reload(); await p.waitForTimeout(700); await shot("list-dark");
