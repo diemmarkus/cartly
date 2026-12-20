@@ -25,8 +25,13 @@ fs.mkdirSync(OUT, { recursive: true });
   });
   await p.route("http://title.local/**", r => {
     const u = new URL(r.request().url()).searchParams.get("url");
-    r.fulfill({ json: { title: u.includes("billa") ? "Clever Vollmilch 3,5% 1l | BILLA Online Shop" : "" }, headers: { "Access-Control-Allow-Origin": "*" } });
+    r.fulfill({ json: { title: u.includes("billa") ? "Clever Vollmilch 3,5% 1l | BILLA Online Shop" : "",
+      image: u.includes("billa") ? "http://img.local/milk.png" : u.includes("filter") ? "http://img.local/missing.png" : "" }, headers: { "Access-Control-Allow-Origin": "*" } });
   });
+  // Product photos: one that loads, one that doesn't (falls back to the emoji).
+  await p.route("http://img.local/**", r => r.request().url().includes("milk")
+    ? r.fulfill({ contentType: "image/png", path: path.join(STUBS, "product.png") })
+    : r.fulfill({ contentType: "text/html", body: "not an image" }));
   const ok = (name, cond) => { console.log((cond ? "ok   " : "FAIL ") + name); if (!cond) process.exitCode = 1; };
   const shot = n => p.screenshot({ path: path.join(OUT, n + ".png") });
 
@@ -204,6 +209,11 @@ fs.mkdirSync(OUT, { recursive: true });
     const kf = items.find(v => v.name === "Kaffeefilter"), lo = items.find(v => v.link?.includes("billa.at"));
     ok("item with name and link keeps both", kf && kf.link === "https://shop.example/filter-4");
     ok("link alone gets the page title as its name", lo && lo.name === "Clever Vollmilch 3,5% 1l" && lo.cat === "dairy");
+    ok("link gets the product photo, shown where the emoji is", lo?.img === "http://img.local/milk.png"
+      && await p.$eval(".item-fg:has-text('Clever Vollmilch') .item-ico", e => e.classList.contains("has-pic") && e.querySelector("img").naturalWidth > 0));
+    ok("a photo that won't load falls back to the emoji", kf?.img === "http://img.local/missing.png"
+      && await p.$eval(".item-fg:has-text('Kaffeefilter') .item-ico", e => !e.querySelector("img") && /\p{Extended_Pictographic}/u.test(e.textContent)));
+    ok("the photo is remembered with the link", await p.evaluate(() => Object.values(window.__store.get("lists/l1").recents || {}).some(r => r.img === "http://img.local/milk.png")));
     ok("more than 5 items → grouped by aisle, headings without emojis", (await p.$$(".aisle h3")).length >= 3 && !/\p{Extended_Pictographic}/u.test(await p.$$eval(".aisle h3", e => e.map(x => x.textContent).join(""))));
     await shot("links");
     const popup = p.context().waitForEvent("page", { timeout: 2000 }).catch(() => null);
