@@ -183,6 +183,9 @@ fs.mkdirSync(OUT, { recursive: true });
     for (let i = 1; i <= 10; i++) await p.mouse.move(bb.x + 20 + i * 20, bb.y + bb.height / 2);
     await p.mouse.up(); await p.waitForTimeout(400);
     ok("swipe right opens the edit sheet", (await p.inputValue("#ename").catch(() => "")) === "Tomaten");
+    await p.evaluate(() => { window.__shared = []; navigator.share = d => { window.__shared.push(d); return Promise.resolve(); }; });
+    await p.click(".sheet.edit .share-item"); await p.waitForTimeout(100);
+    ok("sharing an item without a link shares just its name", JSON.stringify(await p.evaluate(() => window.__shared)) === JSON.stringify([{ text: "Tomaten" }]));
     await p.fill("#eqty", "1kg"); await p.click(".sheet.edit button[type=submit]"); await p.waitForTimeout(400);
     ok("edit saved", (await p.evaluate(() => window.__store.get("lists/l1/items/i2").qty)) === "1kg");
 
@@ -203,6 +206,14 @@ fs.mkdirSync(OUT, { recursive: true });
     await p.click(".item-fg:has-text('Kaffeefilter') .item-link"); const pg = await popup; await p.waitForTimeout(300);
     ok("tapping the link opens it and doesn't tick the item", !!pg && !(await p.evaluate(() => [...window.__store].find(([k, v]) => v.name === "Kaffeefilter")[1].done)));
     if (pg) await pg.close();
+    { const r = await p.$(".items .item-fg >> text=Kaffeefilter"); const b = await r.boundingBox();
+      await p.mouse.move(b.x + 20, b.y + b.height / 2); await p.mouse.down();
+      for (let i = 1; i <= 10; i++) await p.mouse.move(b.x + 20 + i * 20, b.y + b.height / 2);
+      await p.mouse.up(); await p.waitForTimeout(400);
+      await p.evaluate(() => { window.__shared = []; }); await p.click(".sheet.edit .share-item"); await p.waitForTimeout(100);
+      ok("sharing an item with a link shares name and link", JSON.stringify(await p.evaluate(() => window.__shared)) === JSON.stringify([{ text: "Kaffeefilter", url: "https://shop.example/filter-4" }]));
+      await shot("share-item");
+      await p.click(".sheet.edit .sheet-head .x"); await p.waitForTimeout(300); }
     const r2 = await p.$(".items .item-fg >> text=Brot") || await p.$(".items .item-fg >> text=Tomaten"); const b2 = await r2.boundingBox();
     await p.mouse.move(b2.x + 20, b2.y + b2.height / 2); await p.mouse.down();
     for (let i = 1; i <= 10; i++) await p.mouse.move(b2.x + 20 + i * 20, b2.y + b2.height / 2);

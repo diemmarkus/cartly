@@ -1,7 +1,7 @@
-import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=47";
-import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=47";
-import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=47";
-import { legalDoc } from "./legal.js?v=47";
+import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=48";
+import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=48";
+import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=48";
+import { legalDoc } from "./legal.js?v=48";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -946,6 +946,7 @@ function editSheet(i) {
     h("div", { class: "sheet-head" },
       h("button", { type: "button", class: "ghost x", "aria-label": tr("cancel"), onclick: () => { ui.edit = null; ui.editIcon = null; render(); } }, iconEl("close")),
       h("h2", { class: "grow", text: tr("edit.title") }),
+      svgBtn({ type: "button", class: "ghost x share-item", "aria-label": tr("item.share"), title: tr("item.share"), onclick: () => shareItem(f) }, navigator.share ? ICON_SHARE : ICON_COPY),
       h("button", { class: "primary", type: "submit" }, tr("save"))),
     h("div", { class: "row" },
       h("label", { class: "grow" }, tr("edit.name"), h("input", { id: "ename", name: "ename", value: i.name, required: true, maxlength: 60 })),
@@ -954,6 +955,15 @@ function editSheet(i) {
     h("label", {}, tr("edit.aisle"), ...catField("ecat", i.cat)),
     h("div", {}, h("span", { class: "lbl", text: tr("edit.icon") }), pick));
   return h("div", { class: "sheet-wrap", onclick: e => { if (e.target === e.currentTarget) { ui.edit = null; ui.editIcon = null; render(); } } }, f);
+}
+
+// Share one item (edit sheet): its name, plus its link when it has one. Uses what the sheet shows now.
+async function shareItem(f) {
+  const name = f.ename.value.trim(), url = safeLink(f.elink.value.trim()) || "";
+  if (!name && !url) return;
+  const data = url ? { text: name, url } : { text: name };
+  if (navigator.share) { try { await navigator.share(data); } catch {} return; }
+  try { await navigator.clipboard.writeText(url ? (name ? name + "\n" + url : url) : name); toast(tr("item.copied")); } catch { prompt("", url || name); }
 }
 
 /* ---------- drag an item into another category (long press on a grouped list) ----------
