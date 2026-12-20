@@ -1,7 +1,7 @@
-import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=53";
-import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=53";
-import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=53";
-import { legalDoc } from "./legal.js?v=53";
+import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=56";
+import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=56";
+import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=56";
+import { legalDoc } from "./legal.js?v=56";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -499,16 +499,47 @@ async function addItem(text, pickedIcon, pickedCat) {
 // A ticked item stays where it is for a moment (shown ticked), then moves to the cart, so rows
 // don't jump under your finger while you tick several in a row. Same the other way round.
 const settling = new Map(); // id → where it still sits (true = in the cart)
-const SETTLE_MS = 900;
+const SETTLE_MS = 650; // + ~280 ms for the move into the cart (settle)
 const sitsInCart = i => settling.has(i.id) ? settling.get(i.id) : !!i.done;
 let settleT = 0;
+// The rows move: ticked ones fly down into the cart (a copy shrinks towards the "In the cart" bar while
+// the row closes up), unticked ones close up in the cart and reappear on the list. Then the cart bar
+// gives a little bump, so it's clear where the item went. Without motion: just redraw.
+function settle() {
+  const ids = [...settling.keys()], rows = ids.map(id => document.querySelector(`.swipe[data-id="${CSS.escape(id)}"]`)).filter(Boolean);
+  const finish = () => {
+    const toCart = ids.some(id => cur.items.find(x => x.id === id)?.done);
+    settling.clear(); render();
+    if (toCart && !reduceMotion()) $(".cart-toggle")?.animate([{ transform: "scale(1)" }, { transform: "scale(1.06)", color: "var(--accent-text)" }, { transform: "scale(1)" }], { duration: 380, easing: "ease-out" });
+  };
+  if (!rows.length || reduceMotion() || drag) { finish(); return; }
+  const bar = $(".cart-toggle")?.getBoundingClientRect();
+  for (const row of rows) {
+    const r = row.getBoundingClientRect(), done = cur.items.find(x => x.id === row.dataset.id)?.done;
+    if (done) { // a copy of the row flies to the cart bar (or just below the list if there's no cart yet)
+      const ghost = row.querySelector(".item-fg").cloneNode(true);
+      Object.assign(ghost.style, { position: "fixed", left: r.left + "px", top: r.top + "px", width: r.width + "px", margin: 0, paddingLeft: "18px", paddingRight: "18px", zIndex: 30, pointerEvents: "none", transition: "none", borderRadius: "12px", boxShadow: "var(--shadow, 0 6px 20px rgba(0,0,0,.18))" });
+      document.body.append(ghost);
+      const ty = (bar ? bar.top + bar.height / 2 : r.bottom + 70) - (r.top + r.height / 2);
+      ghost.animate([{ transform: "translateY(0) scale(1)", opacity: 1 }, { transform: `translateY(${ty}px) scale(.55)`, opacity: 0 }], { duration: 420, easing: "cubic-bezier(.4,0,.6,1)" }).onfinish = () => ghost.remove();
+    }
+    // The row closes up; if it was the last one under its heading, the whole category closes with it.
+    const aisle = row.closest(".aisle[data-cat]"), box = aisle && [...aisle.querySelectorAll(".swipe")].every(x => rows.includes(x)) ? aisle : row;
+    if (box.dataset.closing) continue; box.dataset.closing = "1";
+    const bh = box.getBoundingClientRect().height;
+    box.style.overflow = "hidden";
+    box.animate([{ height: bh + "px", opacity: done && box === row ? 0 : 1 }, { height: "0px", opacity: 0 }], { duration: 260, easing: "ease-in", fill: "forwards" });
+  }
+  setTimeout(finish, 280);
+}
+const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 async function toggleDone(i) {
   const now = cur.items.find(x => x.id === i.id) || i, done = !now.done;
   if (navigator.vibrate && done) navigator.vibrate(12);
   if (settling.has(i.id) && settling.get(i.id) === done) settling.delete(i.id); // tapped back before it moved
   else if (!settling.has(i.id)) settling.set(i.id, !!now.done);
   // One timer for all: rows move together once you've paused ticking.
-  clearTimeout(settleT); settleT = setTimeout(() => { settling.clear(); render(); }, SETTLE_MS);
+  clearTimeout(settleT); settleT = setTimeout(settle, SETTLE_MS);
   cur.items = cur.items.map(x => x.id === i.id ? { ...x, done, doneAt: Date.now(), doneBy: me.uid } : x); render();
   await updateDoc(doc(db, "lists", cur.id, "items", i.id), { done, doneAt: Date.now(), doneBy: me.uid });
 }
@@ -860,12 +891,10 @@ async function setQty(i, n) {
   await updateDoc(doc(db, "lists", cur.id, "items", i.id), { qty }).catch(() => {});
 }
 function itemRow(i, l) {
-  // Tap the row to edit it; swipe right (or tap the round tick) to tick it off, swipe left to delete.
+  // Tap the row to edit it (the edit sheet also has the tick); swipe right to tick it off, swipe left to delete.
   const edit = () => { ui.edit = i.id; ui.editIcon = null; ui.editCat = null; ui.editPicker = null; render(); };
   const fg = h("div", { class: "item-fg" + (i.done ? " done" : ""), role: "button", tabindex: "0", "aria-label": tr("edit.title") + ": " + i.name,
       onclick: edit, onkeydown: e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); edit(); } } },
-    h("button", { type: "button", class: "tick", role: "checkbox", "aria-checked": String(!!i.done), "aria-label": i.name,
-      onclick: e => { e.stopPropagation(); toggleDone(i); }, onkeydown: e => e.stopPropagation() }),
     itemPic(i),
     h("span", { class: "grow item-name" }, i.name,
       i.by && i.by !== me.uid && !i.done ? h("span", { class: "muted small by", text: " · " + memberName(l, i.by) }) : null),
@@ -874,7 +903,6 @@ function itemRow(i, l) {
       onclick: e => e.stopPropagation(), onpointerdown: e => e.stopPropagation() }) : null);
   const fresh = ui.fresh?.id === i.id && Date.now() - ui.fresh.at < FRESH_MS;
   if (fresh) fg.style.animationDelay = -(Date.now() - ui.fresh.at) + "ms"; // redraws continue the flash, not restart it
-  fg.querySelector(".tick").innerHTML = ICON_CHECK;
   const a = fg.querySelector(".item-link"); if (a) a.innerHTML = ICON_LINK;
   const row = h("div", { class: "swipe item" + (fresh ? " fresh" : ""), "data-id": i.id },
     h("div", { class: "swipe-bg left", "aria-hidden": "true", text: tr("delete") }),
@@ -992,6 +1020,9 @@ function editSheet(i) {
     h("div", { class: "sheet-head" },
       h("button", { type: "button", class: "ghost x", "aria-label": tr("cancel"), onclick: close }, iconEl("close")),
       h("h2", { class: "grow", text: tr("edit.title") }),
+      // Tick off (or put back) right from the sheet: keeps any edits, closes the sheet, the row then moves like a swipe.
+      svgBtn({ type: "button", class: "ghost x edit-tick" + (i.done ? " on" : ""), role: "checkbox", "aria-checked": String(!!i.done), "aria-label": tr(i.done ? "item.untick" : "item.tick"), title: tr(i.done ? "item.untick" : "item.tick"),
+        onclick: () => { if (!f.ename.value.trim()) return; saveEdit(i, f); toggleDone(i); } }, `<span class="tick">${ICON_CHECK}</span>`),
       svgBtn({ type: "button", class: "ghost x share-item", "aria-label": tr("item.share"), title: tr("item.share"), onclick: () => shareItem(f) }, navigator.share ? ICON_SHARE : ICON_COPY),
       h("button", { class: "primary", type: "submit" }, tr("save"))),
     // No field titles: each placeholder says what the field is for (aria-label keeps it for screen readers).

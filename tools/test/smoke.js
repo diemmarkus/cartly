@@ -164,20 +164,24 @@ fs.mkdirSync(OUT, { recursive: true });
     await p.click(".sheet-head .x"); await p.waitForTimeout(300);
 
     // Tick off, then clear the cart
+    const swipeRightItem = async name => { const r = await p.$(`.items .item-fg:has-text('${name}')`); const b = await r.boundingBox();
+      await p.mouse.move(b.x + 100, b.y + b.height / 2); await p.mouse.down();
+      for (let i = 1; i <= 10; i++) await p.mouse.move(b.x + 100 + i * 20, b.y + b.height / 2);
+      await p.mouse.up(); };
     // Ticking right after a tab switch must not replay the page slide (the page used to wiggle sideways)
     await p.click(".tab[data-tab=lists]"); await p.waitForTimeout(400); await p.click(".tab[data-tab=list]"); await p.waitForTimeout(400);
     await p.evaluate(() => { window.__wig = []; const t0 = performance.now(); const f = () => { const r = document.querySelector(".items").getBoundingClientRect(); window.__wig.push(Math.round(r.x) + "," + scrollX + "," + document.documentElement.scrollWidth + "," + document.getAnimations().filter(a => /nav-/.test(a.animationName || "")).length); if (performance.now() - t0 < 400) requestAnimationFrame(f); }; requestAnimationFrame(f); });
-    await p.click(".items .item-fg:has-text('Hafermilch') .tick"); await p.waitForTimeout(450);
+    await swipeRightItem("Hafermilch"); await p.waitForTimeout(450);
     { const w = await p.evaluate(() => window.__wig); ok("ticking doesn't move the page sideways", w.length > 3 && w.every(v => v === w[0]) && w[0].endsWith(",0")); }
-    await p.click(".items .item-fg:has-text('Hafermilch') .tick"); await p.waitForTimeout(1100); // untick again, back to the start
+    await swipeRightItem("Hafermilch"); await p.waitForTimeout(1100); // untick again, back to the start
 
     // Ticking: the row shows ticked and stays put (nothing below it jumps), then moves to the cart after a pause.
     const ys = () => p.$$eval(".items .item-fg", es => es.map(e => e.querySelector(".item-ico").textContent + Math.round(e.getBoundingClientRect().x) + "," + Math.round(e.getBoundingClientRect().y) + "," + Math.round(e.getBoundingClientRect().width)).join("|"));
     const y0 = await ys(), barY = await p.$eval(".tabbar", e => e.getBoundingClientRect().y);
-    await p.click(".items .item-fg:has-text('Brot') .tick"); await p.waitForTimeout(250);
+    await swipeRightItem("Brot"); await p.waitForTimeout(250);
     const y1 = await ys(); if (y1 !== y0) console.log(y0 + "\n" + y1);
     ok("ticked row stays in place for a moment, shown ticked", y1 === y0 && await p.$(".items .item-fg.done >> text=Brot") !== null);
-    await p.waitForTimeout(900);
+    await p.waitForTimeout(560); await shot("to-cart"); await p.waitForTimeout(400);
     ok("then it moves into the cart; the bar didn't move", /2/.test(await p.textContent(".cart-toggle")) && !(await p.$(".items .item-fg >> text=Brot")) && (await p.$eval(".tabbar", e => e.getBoundingClientRect().y)) === barY);
     { const r = await p.$(".items .item-fg >> text=Hafermilch"); const b = await r.boundingBox();
       await p.mouse.move(b.x + 100, b.y + b.height / 2); await p.mouse.down();
@@ -192,6 +196,7 @@ fs.mkdirSync(OUT, { recursive: true });
     const row = await p.$(".items .item-fg >> text=Tomaten"); const bb = await row.boundingBox();
     await p.mouse.click(bb.x + 100, bb.y + bb.height / 2); await p.waitForTimeout(400);
     ok("tapping a row opens the edit sheet", (await p.inputValue("#ename").catch(() => "")) === "Tomaten");
+    ok("rows have no checkbox, the edit sheet has one", !(await p.$(".items .item-fg .tick")) && await p.$(".sheet.edit .edit-tick[aria-checked=false]") !== null);
     await p.evaluate(() => { window.__shared = []; navigator.share = d => { window.__shared.push(d); return Promise.resolve(); }; });
     await p.click(".sheet.edit .share-item"); await p.waitForTimeout(100);
     ok("sharing an item without a link shares just its name", JSON.stringify(await p.evaluate(() => window.__shared)) === JSON.stringify([{ text: "Tomaten" }]));
@@ -225,7 +230,9 @@ fs.mkdirSync(OUT, { recursive: true });
       await p.evaluate(() => { window.__shared = []; }); await p.click(".sheet.edit .share-item"); await p.waitForTimeout(100);
       ok("sharing an item with a link shares name and link", JSON.stringify(await p.evaluate(() => window.__shared)) === JSON.stringify([{ text: "Kaffeefilter", url: "https://shop.example/filter-4" }]));
       await shot("share-item");
-      await p.click(".sheet.edit .sheet-head .x"); await p.waitForTimeout(300); }
+      await p.click(".sheet.edit .edit-tick"); await p.waitForTimeout(300);
+      ok("the tick in the edit sheet ticks the item and closes the sheet", !(await p.$(".sheet.edit")) && (await p.evaluate(() => [...window.__store].find(([k, v]) => v.name === "Kaffeefilter")[1].done)) === true);
+      await p.waitForTimeout(1000); }
     const r2 = await p.$(".items .item-fg >> text=Brot") || await p.$(".items .item-fg >> text=Tomaten"); const b2 = await r2.boundingBox();
     await p.mouse.click(b2.x + 100, b2.y + b2.height / 2); await p.waitForTimeout(400);
     await p.fill("#elink", "javascript:alert(1)"); await p.click(".sheet.edit button[type=submit]"); await p.waitForTimeout(400);

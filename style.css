@@ -98,14 +98,13 @@ button.ghost.lang{font-family:var(--mono);font-size:12px;letter-spacing:.06em;pa
 /* Item rows: tap = tick off, swipe left = delete, swipe right = edit */
 .swipe{position:relative;overflow:hidden;border-top:1px solid var(--line)}
 .aisle h3 + .swipe,.cart-head + .swipe{border-top:none}
-.item-fg{display:flex;align-items:center;gap:10px;padding:9px 2px;min-height:50px;background:var(--surface);position:relative;z-index:1;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.item-fg{display:flex;align-items:center;gap:10px;padding:9px 4px;min-height:50px;background:var(--surface);position:relative;z-index:1;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .tick{width:24px;height:24px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;flex:none;color:transparent}
-.tick{padding:0;min-height:0;background:none;position:relative;border-radius:50%}.tick::after{content:"";position:absolute;inset:-10px}
 .item-ico{font-size:22px;width:28px;text-align:center;flex:none}
 .item-name{font-size:16px;overflow-wrap:anywhere}
 .item-name .by{font-size:12px}
 .qty{font-size:13px;color:var(--accent-text);background:var(--accent-soft);padding:3px 8px;border-radius:99px}
-.item-fg.done .tick{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.edit-tick.on .tick{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .item-fg.done .item-name{color:var(--done);text-decoration:line-through;text-decoration-thickness:1.5px}
 .item-fg.done .item-ico{opacity:.5;filter:grayscale(.6)}
 .has-pic{display:grid;place-items:center}
@@ -364,3 +363,4 @@ html{scrollbar-gutter:stable}
 .select-btn.on{border-color:var(--accent-text)}
 .select-btn.on .chev{transform:rotate(-90deg)}
 .cat-choose{display:flex;flex-direction:column;gap:10px}
+.edit-tick .tick{border-color:var(--muted)}
