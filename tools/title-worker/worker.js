@@ -23,24 +23,38 @@ export default {
     if (!/^https?:$/.test(target.protocol)) return json({ error: "url" }, 400);
 
     try {
-      const res = await fetch(target.href, { redirect: "follow", headers: {
-        "User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Mobile Safari/537.36 CartlyTitleBot",
-        "Accept": "text/html,application/xhtml+xml", "Accept-Language": "de-AT,de;q=0.9,en;q=0.8" } });
-      const type = res.headers.get("Content-Type") || "";
-      if (type.startsWith("image/")) { res.body?.cancel().catch(() => {}); return json({ title: "", image: res.url || target.href }); }
-      if (!type.includes("html")) return json({ title: "", image: "" });
-      const reader = res.body.getReader(); let html = "", got = 0; const dec = new TextDecoder();
-      // Read up to </head>; if no photo is named there, read on a bit (JSON-LD or the shop's main image).
-      while (got < MAX_BYTES_IMAGE) {
-        const { done, value } = await reader.read(); if (done) break;
-        got += value.length; html += dec.decode(value, { stream: true });
-        if (/<\/head>/i.test(html) && (pickImage(html, res.url) || got >= MAX_BYTES)) break;
-      }
-      reader.cancel().catch(() => {});
-      return json({ title: pickTitle(html), image: pickImage(html, res.url || target.href) });
+      // Some shops answer bots with a wall ("Just a moment...", "Access denied"): then there's nothing to use.
+      const r = await read(target, BROWSER_UA);
+      if (!r || r.blocked) return json({ title: "", image: "" });
+      return json({ title: r.title, image: r.image });
     } catch { return json({ title: "", image: "" }); }
   },
 };
+
+const BROWSER_UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Mobile Safari/537.36 CartlyTitleBot";
+// Bot walls and error pages: their title would only be wrong, so they give no title and no photo.
+const BLOCKED = /just a moment|attention required|access denied|zugriff (blockiert|verweigert)|are you a robot|captcha|forbidden|robot check|seite wurde nicht gefunden|page not found|not found|nicht gefunden/i;
+
+async function read(target, ua) {
+  try {
+    const res = await fetch(target.href, { redirect: "follow", headers: {
+      "User-Agent": ua, "Accept": "text/html,application/xhtml+xml", "Accept-Language": "de-AT,de;q=0.9,en;q=0.8" } });
+    const type = res.headers.get("Content-Type") || "";
+    if (res.ok && type.startsWith("image/")) { res.body?.cancel().catch(() => {}); return { title: "", image: res.url || target.href }; }
+    if (!type.includes("html")) { res.body?.cancel().catch(() => {}); return { title: "", image: "", blocked: !res.ok }; }
+    const reader = res.body.getReader(); let html = "", got = 0; const dec = new TextDecoder();
+    // Read up to </head>; if no photo is named there, read on a bit (JSON-LD or the shop's main image).
+    while (got < MAX_BYTES_IMAGE) {
+      const { done, value } = await reader.read(); if (done) break;
+      got += value.length; html += dec.decode(value, { stream: true });
+      if (/<\/head>/i.test(html) && (pickImage(html, res.url) || got >= MAX_BYTES)) break;
+    }
+    reader.cancel().catch(() => {});
+    const title = pickTitle(html);
+    if (!res.ok || BLOCKED.test(title)) return { title: "", image: "", blocked: true };
+    return { title, image: pickImage(html, res.url || target.href) };
+  } catch { return null; }
+}
 
 const metaOf = (html, name) => {
   const re = new RegExp(`<meta[^>]+(?:property|name|itemprop)=["']${name}["'][^>]*>`, "i"), tag = html.match(re)?.[0];
