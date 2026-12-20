@@ -237,6 +237,8 @@ fs.mkdirSync(OUT, { recursive: true });
     await p.mouse.move(bw.x + 20, bw.y + bw.height / 2); await p.mouse.down();
     for (let i = 1; i <= 10; i++) await p.mouse.move(bw.x + 20 + i * 20, bw.y + bw.height / 2);
     await p.mouse.up(); await p.waitForTimeout(400);
+    ok("edit sheet shows only the current emoji until tapped", !(await p.$(".sheet.edit .icon-picker")) && (await p.textContent(".sheet.edit .edit-ico")).trim() === "☕");
+    await p.click(".sheet.edit .edit-ico"); await p.waitForTimeout(150);
     await p.fill(".sheet.edit .icon-own", "🦄"); await p.waitForTimeout(100);
     await p.click(".sheet.edit button[type=submit]"); await p.waitForTimeout(400);
     ok("typed emoji saved and remembered", (await p.evaluate(() => [...window.__store].find(([k, v]) => k.startsWith("lists/l1/items/") && v.name === "Kaffee")[1].icon)) === "🦄" && (await p.evaluate(() => JSON.parse(localStorage.getItem("ct-icons")).kaffee)) === "🦄");
@@ -278,7 +280,12 @@ fs.mkdirSync(OUT, { recursive: true });
     await p.mouse.move(bs.x + 20, bs.y + bs.height / 2); await p.mouse.down();
     for (let i = 1; i <= 10; i++) await p.mouse.move(bs.x + 20 + i * 20, bs.y + bs.height / 2);
     await p.mouse.up(); await p.waitForTimeout(400);
-    await p.fill("#ecat", "personal care"); await p.click(".sheet.edit button[type=submit]"); await p.waitForTimeout(400);
+    await p.click("#ecatbtn"); await p.waitForTimeout(150);
+    ok("tapping the category shows a list of categories", (await p.$$(".sheet.edit .cat-choose .cat-list .chip")).length >= 10);
+    await shot("edit-cat");
+    await p.fill("#ecatnew", "personal care"); await p.click(".sheet.edit .cat-choose .primary"); await p.waitForTimeout(150);
+    ok("typed category is shown and the list closes", !(await p.$(".sheet.edit .cat-choose")) && /Personal care|Drogerie|care/i.test(await p.textContent("#ecatbtn")));
+    await p.click(".sheet.edit button[type=submit]"); await p.waitForTimeout(400);
     ok("typing a built-in category name (any language) maps to that aisle", (await p.evaluate(() => [...window.__store].find(([k, v]) => k.startsWith("lists/l1/items/") && v.name === "Shampoo")[1].cat)) === "care");
 
     // Language switch
@@ -306,7 +313,8 @@ fs.mkdirSync(OUT, { recursive: true });
       await p.mouse.move(bb.x + 20, bb.y + bb.height / 2); await p.mouse.down();
       for (let i = 1; i <= 10; i++) await p.mouse.move(bb.x + 20 + i * 20, bb.y + bb.height / 2);
       await p.mouse.up(); await p.waitForTimeout(400);
-      await p.fill("#ecat", "Party"); await p.click(".sheet.edit button[type=submit]"); await p.waitForTimeout(400); }
+      await p.click("#ecatbtn"); await p.fill("#ecatnew", "Party"); await p.keyboard.press("Enter"); await p.waitForTimeout(150);
+      await p.click(".sheet.edit button[type=submit]"); await p.waitForTimeout(400); }
     ok("…until a category is chosen by hand: then headings always show", /Party/.test(await p.textContent(".aisle h3").catch(() => "")));
 
     // Tabs: Lists ↔ List, + from the Lists tab adds to the last list, reopening lands on the last list

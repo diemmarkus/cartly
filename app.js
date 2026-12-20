@@ -1,7 +1,7 @@
-import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=49";
-import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=49";
-import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=49";
-import { legalDoc } from "./legal.js?v=49";
+import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=51";
+import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=51";
+import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=51";
+import { legalDoc } from "./legal.js?v=51";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -507,7 +507,7 @@ async function saveEdit(i, f) {
   const item = { name, qty: f.eqty.value.trim(), cat: catFromInput(f.ecat.value) || i.cat || "other", icon: f.dataset.icon || i.icon, link: safeLink(f.elink.value) };
   if (item.cat !== i.cat) { rememberMyCat(name, item.cat); item.catSet = true; }
   if (item.icon !== i.icon) rememberMyIcon(name, item.icon);
-  ui.edit = null; ui.editIcon = null; render();
+  ui.edit = null; ui.editIcon = null; ui.editCat = null; ui.editPicker = null; render();
   await updateDoc(doc(db, "lists", cur.id, "items", i.id), item);
   await updateDoc(doc(db, "lists", cur.id), { ...rememberUpd(item, false), ...(item.icon !== i.icon ? iconUpd(cur.list, name, item.icon) : {}) }).catch(() => {});
 }
@@ -848,7 +848,7 @@ function itemRow(i, l) {
   const row = h("div", { class: "swipe item" + (fresh ? " fresh" : ""), "data-id": i.id },
     h("div", { class: "swipe-bg left", "aria-hidden": "true", text: tr("delete") }),
     h("div", { class: "swipe-bg right", "aria-hidden": "true", text: tr("edit") }), fg);
-  const edit = () => { ui.edit = i.id; render(); };
+  const edit = () => { ui.edit = i.id; ui.editIcon = null; ui.editCat = null; ui.editPicker = null; render(); };
   attachSwipe(row, fg, { left: () => deleteItem(i), right: edit, hold: i.done ? null : p0 => {
     // Grouped list: pick the row up and drag it into another category. Flat list: the category picker.
     if (row.closest(".aisle.flat") || !row.closest(".aisle")) { ui.move = i.id; render(); } else startDrag(i, row, fg, p0);
@@ -939,23 +939,44 @@ function revealItem(id) {
 function openAdd() { ui.adding = true; ui.addAnim = true; ui.justAdded = []; render(); ui.addAnim = false; setTimeout(() => $("#qadd")?.focus(), 30); }
 
 function editSheet(i) {
+  const close = () => { ui.edit = null; ui.editIcon = null; ui.editCat = null; ui.editPicker = null; render(); };
   const f = h("form", { class: "panel sheet edit", onsubmit: e => { e.preventDefault(); saveEdit(i, e.target); } });
   f.dataset.icon = ui.editIcon || i.icon || "";
-  const pick = iconPicker(f.dataset.icon, ic => { f.dataset.icon = ui.editIcon = ic; });
+  const cat = ui.editCat || i.cat || "other";
+  // Tap the emoji or the category to change it; one picker open at a time ("icon" | "cat").
+  const toggle = which => { ui.editPicker = ui.editPicker === which ? null : which; render(); };
+  const pickCat = c => { ui.editCat = c; ui.editPicker = null; render(); };
+  let picker = null;
+  if (ui.editPicker === "icon") picker = iconPicker(f.dataset.icon, ic => { f.dataset.icon = ui.editIcon = ic; ui.editPicker = null; render(); });
+  else if (ui.editPicker === "cat") {
+    const { onList, all } = catOptions();
+    const addNew = () => { const v = catFromInput($("#ecatnew")?.value); if (v) pickCat(v); };
+    picker = h("div", { class: "cat-choose" },
+      h("div", { class: "cat-list", role: "listbox", "aria-label": tr("edit.aisle") }, [...new Set([cat, ...all])].map(c => h("button", { type: "button", class: "chip" + (cat === c ? " on" : "") + (onList.has(c) ? " here" : ""),
+        role: "option", "aria-selected": String(cat === c), onclick: () => pickCat(c) }, catLabel(c)))),
+      h("div", { class: "row" }, h("input", { id: "ecatnew", class: "grow", maxlength: 30, placeholder: tr("move.new"), "aria-label": tr("move.new"), autocomplete: "off",
+        onkeydown: e => { if (e.key === "Enter") { e.preventDefault(); addNew(); } } }),
+        h("button", { type: "button", class: "primary", onclick: addNew }, "OK")));
+  }
   f.append(
     h("div", { class: "sheet-head" },
-      h("button", { type: "button", class: "ghost x", "aria-label": tr("cancel"), onclick: () => { ui.edit = null; ui.editIcon = null; render(); } }, iconEl("close")),
+      h("button", { type: "button", class: "ghost x", "aria-label": tr("cancel"), onclick: close }, iconEl("close")),
       h("h2", { class: "grow", text: tr("edit.title") }),
       svgBtn({ type: "button", class: "ghost x share-item", "aria-label": tr("item.share"), title: tr("item.share"), onclick: () => shareItem(f) }, navigator.share ? ICON_SHARE : ICON_COPY),
       h("button", { class: "primary", type: "submit" }, tr("save"))),
     // No field titles: each placeholder says what the field is for (aria-label keeps it for screen readers).
-    h("div", { class: "row" },
+    h("div", { class: "row edit-main" },
+      h("button", { type: "button", class: "ico-btn edit-ico" + (ui.editPicker === "icon" ? " on" : ""), "aria-label": tr("icon.change"), title: tr("icon.change"),
+        "aria-expanded": String(ui.editPicker === "icon"), onclick: () => toggle("icon") }, f.dataset.icon || iconFor(i.name, recentFor(i.name))),
       h("input", { id: "ename", name: "ename", class: "grow", value: i.name, required: true, maxlength: 60, placeholder: tr("edit.namePh"), "aria-label": tr("edit.name") }),
-      h("input", { id: "eqty", name: "eqty", style: "flex:0 1 110px;min-width:0", value: i.qty || "", maxlength: 16, placeholder: tr("edit.qtyPh"), "aria-label": tr("edit.qty") })),
+      h("input", { id: "eqty", name: "eqty", class: "eqty", value: i.qty || "", maxlength: 16, placeholder: tr("edit.qtyPh"), "aria-label": tr("edit.qty") })),
+    ...(ui.editPicker === "icon" ? [picker] : []),
     h("input", { id: "elink", name: "elink", type: "url", inputmode: "url", value: i.link || "", placeholder: tr("edit.linkPh"), "aria-label": tr("edit.link"), maxlength: 500, autocomplete: "off" }),
-    ...catField("ecat", i.cat, tr("edit.aisle")),
-    pick);
-  return h("div", { class: "sheet-wrap", onclick: e => { if (e.target === e.currentTarget) { ui.edit = null; ui.editIcon = null; render(); } } }, f);
+    h("input", { type: "hidden", name: "ecat", value: catLabel(cat) }),
+    h("button", { type: "button", class: "select-btn" + (ui.editPicker === "cat" ? " on" : ""), id: "ecatbtn", "aria-label": tr("cat.change"), "aria-expanded": String(ui.editPicker === "cat"), onclick: () => toggle("cat") },
+      h("span", { class: "grow", text: catLabel(cat) }), iconEl("chevron", "chev", 18)),
+    ...(ui.editPicker === "cat" ? [picker] : []));
+  return h("div", { class: "sheet-wrap", onclick: e => { if (e.target === e.currentTarget) close(); } }, f);
 }
 
 // Share one item (edit sheet): its name, plus its link when it has one. Uses what the sheet shows now.
@@ -1008,13 +1029,18 @@ function startDrag(i, row, fg, { pointerId, y }) {
   place(); drag.raf = requestAnimationFrame(tick);
 }
 
+// Categories to offer: this list's first, then the other aisles, your own, "Other" last.
+function catOptions() {
+  const onList = new Set(cur.items.map(x => x.cat || "other"));
+  return { onList, all: [...new Set([...[...onList].filter(c => c !== "other"), ...CATS.filter(c => c !== "other"), ...customCats(), "other"])] };
+}
+
 // Long press on an item: move it to another category. Categories on this list come first, then the
 // other aisles, then your own; or type a new one. A move counts as a hand-picked category (catSet),
 // is remembered for that item, and turns the category headings on.
 function moveSheet(i) {
   const close = () => { ui.move = null; render(); };
-  const onList = new Set(cur.items.map(x => x.cat || "other"));
-  const all = [...new Set([...[...onList].filter(c => c !== "other"), ...CATS.filter(c => c !== "other"), ...customCats(), "other"])];
+  const { onList, all } = catOptions();
   const pick = c => { ui.move = null; moveItem(i, c); };
   const f = h("form", { class: "panel sheet move", onsubmit: e => { e.preventDefault(); const v = catFromInput(e.target.mcat.value); if (v) pick(v); } },
     h("div", { class: "sheet-head" },

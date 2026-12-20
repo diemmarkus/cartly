@@ -349,3 +349,11 @@ html{scrollbar-gutter:stable}
 .arch-btn{position:relative;display:grid;place-items:center;width:36px;height:36px;padding:0;margin:-8px -6px -8px 0;border-radius:50%;color:var(--muted)}
 .arch-btn.on{background:var(--accent);color:var(--accent-ink)}
 .arch-btn b{position:absolute;top:0;right:-2px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--accent);color:var(--accent-ink);font:700 10px/16px var(--body)}
+.edit-main{align-items:center}
+.edit-main .edit-ico{width:48px;height:48px;font-size:26px;flex:none}
+.edit-main .eqty{flex:0 1 96px;min-width:0}
+.select-btn{padding:9px 10px;display:flex;align-items:center;gap:8px;width:100%;text-align:left;font-weight:400;color:var(--ink);background:var(--bg);border:1px solid var(--line)}
+.select-btn .chev{transform:rotate(90deg);transition:transform .15s;color:var(--muted)}
+.select-btn.on{border-color:var(--accent-text)}
+.select-btn.on .chev{transform:rotate(-90deg)}
+.cat-choose{display:flex;flex-direction:column;gap:10px}
