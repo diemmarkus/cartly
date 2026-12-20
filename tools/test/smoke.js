@@ -304,6 +304,8 @@ fs.mkdirSync(OUT, { recursive: true });
     // Language switch
     await p.click("#acctbtn"); await p.click(".menu-item[lang=de]"); await p.waitForTimeout(200);
     ok("language switches to German", /Obst & Gemüse/.test(await p.textContent(".items")));
+    { const r = await p.$(".items .item-fg >> text=Senf"); const b = await r.boundingBox(); await p.mouse.click(b.x + 100, b.y + b.height / 2); await p.waitForTimeout(400);
+      await shot("edit-de"); await p.click(".sheet.edit .sheet-head .x"); await p.waitForTimeout(300); }
     await shot("list-de");
     await p.click("#acctbtn"); await p.click(".menu-item[lang=en]"); await p.waitForTimeout(200);
 
