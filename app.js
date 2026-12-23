@@ -1,7 +1,7 @@
-import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=77";
-import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=77";
-import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=77";
-import { legalDoc } from "./legal.js?v=77";
+import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=78";
+import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=78";
+import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=78";
+import { legalDoc } from "./legal.js?v=78";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -975,11 +975,11 @@ function addSheet(l) {
   const form = h("form", { class: "panel sheet add", "aria-label": tr("add.title"), onsubmit: e => { e.preventDefault(); const v = input.value.trim(); if (!v) return; const ic = ui.addIcon, ct = ui.addCat; input.value = ""; ui.addIcon = null; ui.addPicker = false; ui.addCat = null; ui.addCatOpen = false; const parts = splitEntries(v);
       if (parts.length > 1) (async () => { for (const t of parts) await addItem(t); })(); else addItem(v, ic, ct);
       input._sync(); input.focus(); } },
-    h("div", { class: "sheet-head" },
-      h("button", { type: "button", class: "ghost x", "aria-label": tr("close"), onclick: close }, iconEl("close")),
-      h("i", { class: "grow" }), // no title: the Add button says it
-      h("button", { class: "primary", type: "submit", onpointerdown: e => e.preventDefault() }, tr("add"))), // keeps the keyboard up
+    // One row on top: ✕ · text field · Add (no title, the button says it). The field stays a direct child
+    // of the form (see syncAddSheet); the CSS grid puts the three on one line.
+    h("button", { type: "button", class: "ghost x add-x", "aria-label": tr("close"), onclick: close }, iconEl("close")),
     h("i", { class: "qadd-slot" }),
+    h("button", { class: "primary add-go", type: "submit", onpointerdown: e => e.preventDefault() }, tr("add")), // keeps the keyboard up
     h("div", { id: "addpreview", class: "preview" }),
     ...(ui.addCatOpen ? (() => {
       const apply = v => { v = catFromInput(v); if (v) ui.addCat = v; ui.addCatOpen = false; render(); $("#qadd")?.focus(); };
