@@ -1,7 +1,7 @@
-import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=80";
-import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=80";
-import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=80";
-import { legalDoc } from "./legal.js?v=80";
+import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=82";
+import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=82";
+import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=82";
+import { legalDoc } from "./legal.js?v=82";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -915,31 +915,41 @@ function homeView() {
 
 // New list: opened by the + on the Lists tab, like the add sheet. Name it and Create; joining a list
 // by its code sits below. Guests can't create lists, so for them the sheet is only the code field.
+// What the new-list field holds: an invite link or a list code means "join", anything else is a name.
+// A code is 6 letters or digits; a typed one counts only with a digit or in capitals,
+// so ordinary 6-letter names ("Garten") still create a list.
+function joinCodeIn(v) {
+  v = String(v || "").trim();
+  const link = v.match(/#join-([A-Z0-9]{6})\b/i); if (link) return link[1].toUpperCase();
+  return /^[A-Z0-9]{6}$/i.test(v) && (/\d/.test(v) || v === v.toUpperCase()) ? v.toUpperCase() : "";
+}
+// New list / join: one row, like the add sheet: field · Create. Typing a code (or pasting an invite
+// link) turns the button into Join. Guests can only join. No title, no ✕ (swipe down, tap outside, Esc).
 function newListSheet() {
   const guest = me.isAnonymous;
   const close = () => { ui.newList = false; ui.nlErr = ""; render(); };
-  const busy = on => document.querySelectorAll(".sheet.newlist button[type=submit]").forEach(b => b.disabled = on);
-  const run = async (fn, v) => { busy(true); ui.nlErr = ""; try { await fn(v); } catch (x) { ui.nlErr = x.known ? x.message : tr("err.generic"); busy(false); render(); } };
-  const create = e => { e.preventDefault(); const n = $("#newname")?.value.trim(); if (n) run(createList, n); };
-  const join = e => { e.preventDefault(); const c = $("#jcode")?.value || ""; if (c.trim().length === 6) run(joinByCode, c); };
-  const joinRow = h("form", { class: "row join-row", onsubmit: join },
-    // No labels: the placeholders say what each field is for.
-    h("input", { id: "jcode", name: "jcode", maxlength: 6, required: true, autocapitalize: "characters", autocomplete: "off", placeholder: guest ? tr("listCode") : tr("home.joinCode"), "aria-label": guest ? tr("listCode") : tr("home.joinCode"), class: "code-input grow" }),
-    h("button", { type: "submit", class: guest ? "primary" : "" }, tr("joinList")));
-  const f = h("div", { class: "panel sheet newlist" },
-    h("form", { class: "sheet-head", onsubmit: create },
-      h("button", { type: "button", class: "ghost x", "aria-label": tr("close"), onclick: close }, iconEl("close")),
-      h("h2", { class: "grow", text: guest ? tr("home.joinTitle") : tr("home.newList") }),
-      guest ? null : h("button", { class: "primary", type: "submit" }, tr("home.create"))),
-    guest ? null : h("form", { onsubmit: create },
-      h("input", { id: "newname", name: "newname", maxlength: 40, required: true, autocomplete: "off", placeholder: tr("home.newListPh"), "aria-label": tr("home.listName"), enterkeyhint: "done" })),
-    joinRow,
+  const run = async (fn, v) => { go.disabled = true; ui.nlErr = ""; try { await fn(v); } catch (x) { ui.nlErr = x.known ? x.message : tr("err.generic"); go.disabled = false; render(); } };
+  const input = h("input", { id: "newname", name: "newname", maxlength: 300, required: true, autocomplete: "off", enterkeyhint: "go",
+    placeholder: guest ? tr("listCode") : tr("home.nameOrCode"), "aria-label": guest ? tr("listCode") : tr("home.nameOrCode"), class: "grow" + (guest ? " code-input" : ""),
+    autocapitalize: guest ? "characters" : "sentences" });
+  const go = h("button", { class: "primary nl-go", type: "submit" }, guest ? tr("joinList") : tr("home.create"));
+  const sync = () => { if (!guest) go.textContent = joinCodeIn(input.value) ? tr("joinList") : tr("home.create"); };
+  input.addEventListener("input", sync);
+  const submit = e => {
+    e.preventDefault(); const v = input.value.trim(); if (!v) return;
+    const code = joinCodeIn(v) || (guest && v.length === 6 ? v.toUpperCase() : "");
+    if (code) run(joinByCode, code); else if (!guest) run(createList, v.slice(0, 40));
+  };
+  const f = h("form", { class: "panel sheet newlist", onsubmit: submit, "aria-label": guest ? tr("home.joinTitle") : tr("home.newList") },
+    h("button", { type: "button", class: "sr-only", onclick: close }, tr("close")),
+    h("div", { class: "row nl-row" }, input, go),
     ui.nlErr ? h("p", { class: "err", text: ui.nlErr }) : null);
+  queueMicrotask(sync); // the value comes back after a redraw (render restores inputs by id)
   return h("div", { class: "sheet-wrap" + (ui.nlAnim ? " anim" : ""), onclick: e => { if (e.target === e.currentTarget) close(); } }, f);
 }
 function openNewList() {
   ui.newList = true; ui.nlErr = ""; ui.nlAnim = true; render(); ui.nlAnim = false;
-  setTimeout(() => $(me?.isAnonymous ? "#jcode" : "#newname")?.focus(), 30);
+  setTimeout(() => $("#newname")?.focus(), 30);
 }
 
 // A plain count above 1 ("3") gets − and + beside it; other amounts ("500g") just show.

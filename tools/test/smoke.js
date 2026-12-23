@@ -338,10 +338,12 @@ fs.mkdirSync(OUT, { recursive: true });
     await p.click(".tab[data-tab=lists]"); await p.waitForTimeout(200);
     ok("the Lists tab has no create card", !(await p.$("#app #newname")));
     await p.click(".tab--add"); await p.waitForTimeout(300);
-    ok("+ on the Lists tab opens the new-list sheet", await p.$(".sheet.newlist #newname") !== null && await p.$(".sheet.newlist #jcode") !== null);
-    ok("new-list sheet has no field labels; placeholders explain", !(await p.$(".sheet.newlist label")) && /join/i.test(await p.getAttribute("#jcode", "placeholder")) && /name/i.test(await p.getAttribute("#newname", "placeholder")));
+    ok("+ on the Lists tab opens the new-list sheet: one field, no title, no ✕", await p.$(".sheet.newlist #newname") !== null && (await p.$$(".sheet.newlist input")).length === 1 && !(await p.$(".sheet.newlist h2")) && !(await p.$(".sheet.newlist .x")));
+    ok("placeholder explains name or code", /name/i.test(await p.getAttribute("#newname", "placeholder")) && /code/i.test(await p.getAttribute("#newname", "placeholder")));
+    { const label = async v => { await p.fill("#newname", v); await p.waitForTimeout(50); return (await p.textContent(".sheet.newlist .nl-go")).trim(); };
+      ok("a code turns Create into Join; names stay Create", await label("abc123") === "Join" && await label("https://x.example/cartly/#join-ABC123") === "Join" && await label("Garten") === "Create" && await label("Weekend") === "Create"); }
     await shot("newlist-sheet");
-    await p.fill("#newname", "Weekend"); await p.click(".sheet.newlist .sheet-head button[type=submit]"); await p.waitForTimeout(900);
+    await p.fill("#newname", "Weekend"); await p.click(".sheet.newlist .nl-go"); await p.waitForTimeout(900);
     ok("sheet closes after creating", !(await p.$(".sheet.newlist")));
     ok("new list opens", (await p.textContent(".list-title")) === "Weekend");
     await shot("empty");
@@ -394,6 +396,9 @@ fs.mkdirSync(OUT, { recursive: true });
     ok("+ on the Lists tab opens the new-list sheet, not the add sheet", await p.$(".sheet.newlist") !== null && !(await p.$(".sheet.add")));
     await p.click(".sheet-wrap", { position: { x: 10, y: 10 } }); await p.waitForTimeout(200);
     ok("tapping outside closes the new-list sheet", !(await p.$(".sheet.newlist")));
+    await p.click(".tab[data-tab=lists]"); await p.waitForTimeout(300); await p.click(".tab--add"); await p.waitForTimeout(300);
+    await p.fill("#newname", "xyz789"); await p.click(".sheet.newlist .nl-go"); await p.waitForTimeout(900);
+    ok("typing a code and tapping Join opens that list", !(await p.$(".sheet.newlist")) && (await p.textContent(".list-title").catch(() => "")) === "Party Saturday");
     // (the fake database starts fresh on reload, so remember a list that exists there)
     await p.evaluate(() => localStorage.setItem("ct-last", "l2"));
     await p.goto("http://ct.local/index.html"); await p.waitForTimeout(800);
@@ -401,9 +406,9 @@ fs.mkdirSync(OUT, { recursive: true });
   } else {
     await p.click(".tab[data-tab=lists]"); await p.waitForTimeout(300);
     await p.click(".tab--add"); await p.waitForTimeout(300);
-    ok("guest's + opens join-by-code only", await p.$(".sheet.newlist #jcode") !== null && !(await p.$("#newname")));
+    ok("guest's + opens join-by-code only", await p.$(".sheet.newlist #newname.code-input") !== null && (await p.textContent(".sheet.newlist .nl-go")).trim() === "Join");
     await shot("guest-join-sheet");
-    await p.click(".sheet.newlist .x"); await p.waitForTimeout(200);
+    await p.keyboard.press("Escape"); await p.waitForTimeout(200);
   }
   if (!process.env.GUEST) {
     // Shared from another app (Android share sheet → ./?share_title=…&share_text=…)
