@@ -1,7 +1,7 @@
-import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=78";
-import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=78";
-import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=78";
-import { legalDoc } from "./legal.js?v=78";
+import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=80";
+import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=80";
+import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=80";
+import { legalDoc } from "./legal.js?v=80";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -655,6 +655,49 @@ function attachSwipe(row, fg, { left, right, hold }) {
   fg.addEventListener("pointercancel", e => { stopHold(); if (e.pointerId === pid) { pid = null; lock = null; fg.classList.remove("dragging"); row.classList.remove("armed"); reset(); } });
 }
 
+/* ---------- swipe a sheet down to close it ----------
+   Works for every bottom sheet: drag down from anywhere in it (when it's scrolled to the top) and it
+   follows the finger; let go past ~90 px, or with a quick flick, and it slides away and closes the
+   same way as a tap outside it (the sheet-wrap's own click handler). Otherwise it springs back.
+   Touch uses touch events (so the drag can stop the page from scrolling); a mouse uses pointer events. */
+(function sheetSwipe() {
+  let s = null; // { sheet, wrap, y0, x0, t0, dy, lock }
+  const start = (target, x, y) => {
+    const sheet = target.closest?.(".sheet-wrap > .sheet"); s = null;
+    if (!sheet || sheet.scrollTop > 0 || target.closest("textarea, select, .icon-grid, .sugs")) return;
+    s = { sheet, wrap: sheet.parentElement, x0: x, y0: y, t0: performance.now(), dy: 0, lock: null };
+  };
+  const move = (x, y, ev) => {
+    if (!s) return;
+    const dx = x - s.x0, dy = y - s.y0;
+    if (!s.lock) { if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return; s.lock = dy > 0 && Math.abs(dy) > Math.abs(dx) && s.sheet.scrollTop <= 0 ? "down" : "no"; if (s.lock === "down") s.sheet.style.transition = "none"; }
+    if (s.lock !== "down") return;
+    if (ev?.cancelable) ev.preventDefault();
+    s.dy = Math.max(0, dy); s.sheet.style.transform = `translateY(${s.dy}px)`;
+  };
+  const end = () => {
+    if (!s) return; const { sheet, wrap, dy, t0, lock } = s; s = null;
+    if (lock !== "down") return;
+    const fast = dy > 30 && dy / Math.max(1, performance.now() - t0) > 0.6;
+    sheet.style.transition = "transform .18s ease-out";
+    if (dy > 90 || fast) {
+      sheet.style.transform = "translateY(100%)";
+      // Swallow the click that follows the mouse button going up, then close like a tap outside.
+      const swallow = e => { e.stopPropagation(); e.preventDefault(); };
+      document.addEventListener("click", swallow, { capture: true, once: true }); setTimeout(() => document.removeEventListener("click", swallow, { capture: true }), 60);
+      setTimeout(() => wrap.isConnected && wrap.dispatchEvent(new MouseEvent("click", { bubbles: true })), 170);
+    } else { sheet.style.transform = ""; setTimeout(() => { sheet.style.transition = ""; }, 200); }
+  };
+  addEventListener("touchstart", e => { if (e.touches.length === 1) start(e.target, e.touches[0].clientX, e.touches[0].clientY); else s = null; }, { passive: true });
+  addEventListener("touchmove", e => move(e.touches[0].clientX, e.touches[0].clientY, e), { passive: false });
+  addEventListener("touchend", end); addEventListener("touchcancel", () => { if (s) { s.dy = 0; end(); } });
+  addEventListener("pointerdown", e => { if (e.pointerType === "mouse" && e.button === 0) start(e.target, e.clientX, e.clientY); });
+  addEventListener("pointermove", e => { if (e.pointerType === "mouse") move(e.clientX, e.clientY, e); });
+  addEventListener("pointerup", e => { if (e.pointerType === "mouse") end(); });
+  // Esc closes the open sheet too (like a tap outside).
+  addEventListener("keydown", e => { if (e.key !== "Escape") return; const w = [...document.querySelectorAll(".sheet-wrap")].pop(); if (w) { e.preventDefault(); w.dispatchEvent(new MouseEvent("click", { bubbles: true })); } });
+})();
+
 /* ---------- account, language, theme ---------- */
 function googleSignIn() {
   if (!A) return; // the button works once Firebase is there (the busy bar shows meanwhile)
@@ -975,9 +1018,9 @@ function addSheet(l) {
   const form = h("form", { class: "panel sheet add", "aria-label": tr("add.title"), onsubmit: e => { e.preventDefault(); const v = input.value.trim(); if (!v) return; const ic = ui.addIcon, ct = ui.addCat; input.value = ""; ui.addIcon = null; ui.addPicker = false; ui.addCat = null; ui.addCatOpen = false; const parts = splitEntries(v);
       if (parts.length > 1) (async () => { for (const t of parts) await addItem(t); })(); else addItem(v, ic, ct);
       input._sync(); input.focus(); } },
-    // One row on top: ✕ · text field · Add (no title, the button says it). The field stays a direct child
+    // One row on top: text field · Add (no title, the button says it; no ✕). The field stays a direct child
     // of the form (see syncAddSheet); the CSS grid puts the three on one line.
-    h("button", { type: "button", class: "ghost x add-x", "aria-label": tr("close"), onclick: close }, iconEl("close")),
+    h("button", { type: "button", class: "sr-only", onclick: close }, tr("close")), // no visible ✕: swipe down, tap outside or Esc
     h("i", { class: "qadd-slot" }),
     h("button", { class: "primary add-go", type: "submit", onpointerdown: e => e.preventDefault() }, tr("add")), // keeps the keyboard up
     h("div", { id: "addpreview", class: "preview" }),

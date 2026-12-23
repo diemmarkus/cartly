@@ -364,10 +364,11 @@ html{scrollbar-gutter:stable}
 .tag{font-size:12px;font-weight:500;color:var(--muted);border:1px solid var(--line);border-radius:99px;padding:2px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:38%;flex:none}
 .item-fg.done .tag{opacity:.6}
 .code-input::placeholder{font-family:var(--body);letter-spacing:normal;text-transform:none}
-.sheet.add{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:6px;row-gap:10px;align-items:center;position:relative;padding-top:22px}
+.sheet.add{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:6px;row-gap:10px;align-items:center;position:relative;padding-top:22px}
 .sheet.add>*{grid-column:1/-1}
-.sheet.add>.add-x,.sheet.add>.qadd,.sheet.add>.add-go{grid-column:auto}
+.sheet.add>.qadd,.sheet.add>.add-go{grid-column:auto}.sheet.add>.sr-only{position:absolute}
 .sheet.add::before{content:"";position:absolute;top:8px;left:50%;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:var(--line)}
-.sheet.add .add-x{width:36px;height:44px;min-height:0;padding:0;display:grid;place-items:center;color:var(--ink);margin-left:-6px}
 .sheet.add .add-go{min-height:50px}
 @media (min-width:760px){.sheet.add::before{display:none}}
+.sheet.add .cat-pick input,.sheet.add .cat-pick button{min-height:50px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0;min-height:0}

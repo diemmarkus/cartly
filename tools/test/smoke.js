@@ -98,7 +98,7 @@ fs.mkdirSync(OUT, { recursive: true });
     await p.click(".sugs .chip >> text=Kaffee"); await p.waitForTimeout(500);
     ok("sheet stays open, suggestions on one line", await p.$(".sheet.add") !== null && await p.$eval(".sugs", e => new Set([...e.children].map(c => c.offsetTop)).size <= 1));
     await shot("add-sheet-after");
-    await p.click(".sheet .x"); await p.waitForTimeout(300);
+    await p.keyboard.press("Escape"); await p.waitForTimeout(300);
     const names = await p.$$eval(".items .item-name", es => es.map(e => e.textContent));
     ok("new items are on the list", ["Milch", "Hafermilch", "Kaffee"].every(n => names.some(x => x.startsWith(n))));
     const milk = await p.evaluate(() => [...window.__store].find(([k, v]) => k.startsWith("lists/l1/items/") && v.name === "Milch")?.[1]);
@@ -163,7 +163,7 @@ fs.mkdirSync(OUT, { recursive: true });
     ok("list scrolls so the new item shows above the sheet", seen);
     await shot("add-reveal");
     await p.setViewportSize({ width: 390, height: 844 });
-    await p.click(".sheet .x"); await p.waitForTimeout(300);
+    await p.keyboard.press("Escape"); await p.waitForTimeout(300);
 
     // Tick off, then clear the cart
     const swipeRightItem = async name => { const r = await p.$(`.items .item-fg:has-text('${name}')`); const b = await r.boundingBox();
@@ -211,7 +211,7 @@ fs.mkdirSync(OUT, { recursive: true });
     ok("preview shows the link's site", /shop\.example/.test(await p.textContent("#addpreview")));
     await p.keyboard.press("Enter"); await p.waitForTimeout(400);
     await p.fill("#qadd", "https://www.billa.at/produkte/clever-milch-3-5-1l/00-123456"); await p.keyboard.press("Enter"); await p.waitForTimeout(400);
-    await p.click(".sheet .x"); await p.waitForTimeout(300);
+    await p.keyboard.press("Escape"); await p.waitForTimeout(300);
     const items = await p.evaluate(() => [...window.__store].filter(([k]) => k.startsWith("lists/l1/items/")).map(([, v]) => v));
     const kf = items.find(v => v.name === "Kaffeefilter"), lo = items.find(v => v.link?.includes("billa.at"));
     ok("item with name and link keeps both", kf && kf.link === "https://shop.example/filter-4");
@@ -222,7 +222,7 @@ fs.mkdirSync(OUT, { recursive: true });
       && await p.$eval(".item-fg:has-text('Kaffeefilter') .item-ico", e => !e.querySelector("img") && /\p{Extended_Pictographic}/u.test(e.textContent)));
     { await p.click(".tab--add"); await p.waitForTimeout(300);
       await p.fill("#qadd", "Tee https://tee.example/gruentee"); await p.keyboard.press("Enter"); await p.waitForTimeout(500);
-      await p.click(".sheet .x"); await p.waitForTimeout(300);
+      await p.keyboard.press("Escape"); await p.waitForTimeout(300);
       const tee = await p.evaluate(() => [...window.__store].find(([k, v]) => k.startsWith("lists/l1/items/") && v.name === "Tee")?.[1]);
       ok("no product photo → the shop's icon instead", tee?.img === "http://title.local/icon?host=tee.example"
         && await p.$eval(".item-fg:has-text('Tee') .item-ico", e => e.classList.contains("has-pic") && e.querySelector("img").naturalWidth > 0)); }
@@ -255,7 +255,7 @@ fs.mkdirSync(OUT, { recursive: true });
     await p.click(".icon-picker .icon-pick >> text=🎉"); await p.waitForTimeout(150);
     ok("picked emoji shows in the preview", (await p.textContent("#addpreview .ico-btn")) === "🎉");
     await p.keyboard.press("Enter"); await p.waitForTimeout(400);
-    await p.click(".sheet .x"); await p.waitForTimeout(200);
+    await p.keyboard.press("Escape"); await p.waitForTimeout(200);
     const pz = await p.evaluate(() => [...window.__store].find(([k, v]) => k.startsWith("lists/l1/items/") && v.name === "Pizza")?.[1]);
     ok("item gets the picked emoji, list and phone remember it", pz?.icon === "🎉" && (await p.evaluate(() => window.__store.get("lists/l1").recents.pizza.icon)) === "🎉" && (await p.evaluate(() => JSON.parse(localStorage.getItem("ct-icons")).pizza)) === "🎉");
     const rwAll = await p.$$(".items .item-fg"); let rw0 = null; for (const e of rwAll) if ((await e.$eval(".item-name", n => n.firstChild.textContent)) === "Kaffee") rw0 = e; await rw0.evaluate(e => e.scrollIntoView({ block: "center" })); await p.waitForTimeout(300); const bw = await rw0.boundingBox();
@@ -272,7 +272,7 @@ fs.mkdirSync(OUT, { recursive: true });
     await p.click(".tab--add"); await p.waitForTimeout(300);
     await p.fill("#qadd", "Quinoa Bowl"); await p.waitForTimeout(100);
     ok("emoji picked on another list is used for the same word", (await p.textContent("#addpreview .ico-btn")) === "🥗");
-    await p.click(".sheet .x"); await p.waitForTimeout(200);
+    await p.keyboard.press("Escape"); await p.waitForTimeout(200);
 
     // The title opens the list settings; tapping it again closes them
     await p.click(".list-title"); await p.waitForTimeout(200);
@@ -292,17 +292,19 @@ fs.mkdirSync(OUT, { recursive: true });
     // Own categories: type one while adding (remembered), and a typed built-in name maps to that aisle
     await p.click(".tab--add"); await p.waitForTimeout(300);
     await p.fill("#qadd", "Shampoo"); await p.waitForTimeout(50);
-    ok("add sheet: ✕, text field and Add on one row, no title", !(await p.$(".sheet.add h2")) && await (async () => { const y = sel => p.$eval(sel, e => Math.round(e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2)); const a = await y(".sheet.add .add-x"), b = await y("#qadd"), c = await y(".sheet.add .add-go"); return Math.abs(a - b) <= 2 && Math.abs(b - c) <= 2; })());
+    ok("add sheet: text field and Add on one row, no title, no visible ✕", !(await p.$(".sheet.add h2")) && !(await p.$(".sheet.add .x")) && await (async () => { const y = sel => p.$eval(sel, e => Math.round(e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2)); const b = await y("#qadd"), c = await y(".sheet.add .add-go"); return Math.abs(b - c) <= 2; })());
     await p.click("#addpreview .cat-chip"); await p.waitForTimeout(200);
     ok("add sheet category: no dropdown, suggestion chips instead", await p.$("input#acat:not([list])") !== null && !(await p.$("datalist")) && (await p.$$(".sheet.add .cat-sugs:not([hidden]) .chip")).length >= 5);
     await shot("add-cat");
+    { const hs = await p.$$eval(".sheet.add .add-go, #qadd, #acat, .sheet.add .cat-pick button", es => es.map(e => Math.round(e.getBoundingClientRect().height)));
+      ok("Add, OK and both fields have the same height", hs.length === 4 && hs.every(v => v === hs[0])); }
     await p.fill("#acat", "fro"); await p.waitForTimeout(100); await p.click(".sheet.add .cat-sugs .chip"); await p.waitForTimeout(200);
     ok("tapping a suggestion picks it", (await p.textContent("#addpreview .cat-chip")) === "Frozen" && !(await p.$("#acat")));
     await p.click("#addpreview .cat-chip"); await p.waitForTimeout(200);
     await p.fill("#acat", "Drogerie Müller"); await p.click(".cat-pick button"); await p.waitForTimeout(150);
     ok("typed category shows in the preview", (await p.textContent("#addpreview .cat-chip")) === "Drogerie Müller");
     await shot("category");
-    await p.keyboard.press("Enter"); await p.waitForTimeout(400); await p.click(".sheet .x"); await p.waitForTimeout(300);
+    await p.keyboard.press("Enter"); await p.waitForTimeout(400); await p.keyboard.press("Escape"); await p.waitForTimeout(300);
     const sh = await p.evaluate(() => [...window.__store].find(([k, v]) => k.startsWith("lists/l1/items/") && v.name === "Shampoo")?.[1]);
     ok("item saved with your category, remembered on the phone, shown as a heading", sh?.cat === "Drogerie Müller" && (await p.evaluate(() => JSON.parse(localStorage.getItem("ct-cats")).shampoo)) === "Drogerie Müller" && /Drogerie Müller/.test(await p.textContent(".items")));
     const rs = await p.$(".items .item-fg >> text=Shampoo"); await rs.evaluate(e => e.scrollIntoView({ block: "center" })); await p.waitForTimeout(300); const bs = await rs.boundingBox();
@@ -345,7 +347,14 @@ fs.mkdirSync(OUT, { recursive: true });
     await shot("empty");
     await p.click(".empty.tappable"); await p.waitForTimeout(300);
     ok("tapping the empty list opens the add sheet", await p.$(".sheet.add") !== null);
-    await p.fill("#qadd", "Pizza"); await p.keyboard.press("Enter"); await p.waitForTimeout(400); await p.click(".sheet .x"); await p.waitForTimeout(200);
+    { const drag = async (sel, dy) => { const b = await (await p.$(sel)).boundingBox(); const x = b.x + b.width / 2, y = b.y + 12;
+        await p.mouse.move(x, y); await p.mouse.down(); for (let i = 1; i <= 8; i++) await p.mouse.move(x, y + dy * i / 8); await p.mouse.up(); await p.waitForTimeout(350); };
+      await drag(".sheet.add", 40);
+      ok("a short drag down springs the sheet back", await p.$(".sheet.add") !== null && (await p.$eval(".sheet.add", e => e.style.transform)) === "");
+      await drag(".sheet.add", 160);
+      ok("swiping the add sheet down closes it", !(await p.$(".sheet.add")));
+      await p.click(".empty.tappable"); await p.waitForTimeout(300); }
+    await p.fill("#qadd", "Pizza"); await p.keyboard.press("Enter"); await p.waitForTimeout(400); await p.keyboard.press("Escape"); await p.waitForTimeout(200);
     ok("your emoji follows you to another list", /🎉/.test(await p.textContent(".items")));
     ok("a short list has no headings…", !(await p.$(".aisle h3")));
     { const r = await p.$(".items .item-fg >> text=Pizza"); const bb = await r.boundingBox();
