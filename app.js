@@ -1237,11 +1237,15 @@ function listView() {
   const moving = ui.move && cur.items.find(i => i.id === ui.move);
 
   const settings = ui.settings ? h("section", { class: "panel", id: "settings" },
-    admin ? h("form", { class: "row", onsubmit: async e => { e.preventDefault(); await renameList(l, e.target.lname.value); ui.settings = false; render(); } },
-      h("label", { class: "grow" }, tr("list.rename"), h("input", { id: "lname", name: "lname", value: l.name, maxlength: 40, required: true })),
-      h("button", { type: "submit" }, tr("save"))) : null,
-    h("div", { class: "row" }, h("button", { onclick: () => pickListPhoto(l) }, l.photo ? tr("photo.change") : tr("photo.add")),
-      l.photo ? h("button", { class: "ghost", onclick: () => removeListPhoto(l) }, tr("photo.remove")) : null),
+    // One row: photo (tap to add or change; the small × removes it) · name · Save. Others see the name as text.
+    h("form", { class: "row set-row", onsubmit: async e => { e.preventDefault(); if (!admin) return; await renameList(l, e.target.lname.value); ui.settings = false; render(); } },
+      h("span", { class: "set-pic" },
+        h("button", { type: "button", class: "list-head-pic", "aria-label": l.photo ? tr("photo.change") : tr("photo.add"), title: l.photo ? tr("photo.change") : tr("photo.add"), onclick: () => pickListPhoto(l) },
+          listAvatar(l, "head-pic"), l.photo ? null : iconEl("camera", "cam", 12, 2.2)),
+        l.photo ? h("button", { type: "button", class: "pic-x", "aria-label": tr("photo.remove"), title: tr("photo.remove"), onclick: () => removeListPhoto(l) }, iconEl("close", "", 12, 2.6)) : null),
+      admin ? h("input", { id: "lname", name: "lname", class: "grow", value: l.name, maxlength: 40, required: true, placeholder: tr("list.rename"), "aria-label": tr("list.rename") })
+        : h("span", { class: "grow set-name", text: l.name }),
+      admin ? h("button", { type: "submit" }, tr("save")) : null),
     admin ? h("button", { class: "danger", onclick: () => { if (confirm(tr("del.confirm", { name: l.name }))) deleteList(l); } }, tr("del.button"))
       : h("button", { class: "danger", onclick: () => { if (confirm(tr("leave.confirm", { name: l.name }))) leaveList(l); } }, tr("leave.button"))) : null;
 
