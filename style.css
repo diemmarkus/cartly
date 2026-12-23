@@ -302,8 +302,8 @@ html{scrollbar-gutter:stable}
 /* Category chip in the add preview and the category field */
 .cat-chip{min-height:0;padding:4px 10px;border-radius:99px;border:1px dashed var(--line);background:none;color:var(--muted);font-size:13px;font-weight:500;white-space:nowrap;max-width:45%;overflow:hidden;text-overflow:ellipsis}
 .cat-chip.on{border:1.5px solid var(--accent-text);color:var(--accent-text);background:var(--accent-soft)}
-.cat-pick{display:flex;gap:8px;align-items:end}
-.cat-pick label{flex:1}
+.cat-pick{display:flex;gap:8px;align-items:center}
+.cat-pick input{flex:1}
 /* ---------- line icons ---------- */
 .ico{display:inline-grid;place-items:center;line-height:0;flex:none}
 .ico.inline{display:inline-block;vertical-align:-2px;margin-right:4px;opacity:.85}
@@ -363,3 +363,4 @@ html{scrollbar-gutter:stable}
 .edit .elabel{flex:0 1 130px;min-width:0}
 .tag{font-size:12px;font-weight:500;color:var(--muted);border:1px solid var(--line);border-radius:99px;padding:2px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:38%;flex:none}
 .item-fg.done .tag{opacity:.6}
+.code-input::placeholder{font-family:var(--body);letter-spacing:normal;text-transform:none}
