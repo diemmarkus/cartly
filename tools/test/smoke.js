@@ -277,6 +277,7 @@ fs.mkdirSync(OUT, { recursive: true });
     // The title opens the list settings; tapping it again closes them
     await p.click(".list-title"); await p.waitForTimeout(200);
     ok("title opens list settings right under the title", await p.evaluate(() => { const s = document.getElementById("settings"), i = document.getElementById("items"); return !!s && !!(s.compareDocumentPosition(i) & Node.DOCUMENT_POSITION_FOLLOWING); }));
+    ok("settings: photo icon left of the name field, on one row", await (async () => { const r = sel => p.$eval(sel, e => { const b = e.getBoundingClientRect(); return [b.left, b.top + b.height / 2]; }); const a = await r("#settings .set-pic"), b = await r("#lname"); return a[0] < b[0] && Math.abs(a[1] - b[1]) <= 2; })());
     await shot("settings-top");
     await p.click(".list-title"); await p.waitForTimeout(200);
     ok("title tap again closes them", await p.$("#settings") === null);
@@ -288,6 +289,10 @@ fs.mkdirSync(OUT, { recursive: true });
     const ph = await p.evaluate(() => window.__store.get("lists/l1").photo || "");
     ok("list photo saved small (square JPEG under 90 KB)", ph.startsWith("data:image/jpeg") && ph.length < 90000 && await p.$(".list-head-pic img") !== null);
     await shot("list-photo");
+    await p.click(".list-title"); await p.waitForTimeout(200);
+    ok("settings show the photo with a small × to remove it", await p.$("#settings .set-pic img") !== null && await p.$("#settings .pic-x") !== null);
+    await shot("settings-photo");
+    await p.click(".list-title"); await p.waitForTimeout(200);
 
     // Own categories: type one while adding (remembered), and a typed built-in name maps to that aisle
     await p.click(".tab--add"); await p.waitForTimeout(300);
