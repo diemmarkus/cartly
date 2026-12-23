@@ -346,6 +346,7 @@ html{scrollbar-gutter:stable}
 .list-swipe+.list-swipe::after{content:"";position:absolute;top:0;left:16px;right:16px;border-top:1px solid var(--line);z-index:2;pointer-events:none}
 .list-swipe .list-row{width:100%;border-top:none;padding-left:18px;padding-right:18px;background:var(--surface);position:relative;z-index:1;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 .list-swipe .swipe-bg.left{background:var(--accent-text);color:var(--surface)}
+.list-swipe.in-arch .swipe-bg.left{background:var(--danger);color:#fff}
 @media (prefers-reduced-motion:no-preference){.list-swipe .list-row{transition:transform .2s ease}.list-swipe .list-row.dragging{transition:none}}
 .arch-btn{position:relative;display:grid;place-items:center;width:36px;height:36px;padding:0;margin:-8px -6px -8px 0;border-radius:50%;color:var(--muted)}
 .arch-btn.on{background:var(--accent);color:var(--accent-ink)}
