@@ -1,7 +1,7 @@
-import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=72";
-import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=72";
-import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=72";
-import { legalDoc } from "./legal.js?v=72";
+import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=77";
+import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=77";
+import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=77";
+import { legalDoc } from "./legal.js?v=77";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -472,9 +472,30 @@ const catFor = (name, r) => r?.cat || myCats()[itemKey(name)] || guess(name).cat
 // Your own categories in use on this list (items + remembered), for the suggestions.
 const customCats = () => [...new Set([...cur.items.map(i => i.cat), ...Object.values(cur.list?.recents || {}).map(r => r.cat), ...Object.values(myCats())]
   .filter(c => c && !CATS.includes(c)))].sort((a, b) => a.localeCompare(b, locale()));
-function catField(id, value, label) {
-  const dl = h("datalist", { id: id + "-opts" }, [...CATS.map(c => tr("cat." + c)), ...customCats()].map(v => h("option", { value: v })));
-  return [h("input", { id, name: id, value: value ? catLabel(value) : "", list: id + "-opts", maxlength: 30, placeholder: tr("cat.typePh"), "aria-label": label, autocomplete: "off" }), dl];
+// A text field with suggestions: while it has focus, matching options show as chips below it (no
+// <datalist>: on Android that draws a dropdown arrow and a strip above the keyboard). Typing filters,
+// tapping one fills the field (and calls onPick). Updated in place, no redraw, so the keyboard stays up.
+function sugField(input, options, here = new Set(), onPick) {
+  const box = h("div", { class: "cat-list cat-sugs", role: "listbox", "aria-label": input.getAttribute("aria-label"), hidden: true });
+  let typed = false; // on focus show everything (the field holds the current value); filter once you type
+  const show = e => {
+    typed = e?.type === "input" || (typed && e?.type !== "focus");
+    const val = input.value.trim().toLowerCase(), q = typed ? val : "";
+    const opts = options().filter(o => { const l = o.toLowerCase(); return (!q || l.includes(q)) && l !== val; }).slice(0, 12);
+    box.replaceChildren(...opts.map(o => h("button", { type: "button", class: "chip" + (here.has(o) ? " here" : ""), role: "option", onpointerdown: e => e.preventDefault(),
+      onclick: () => { input.value = o; box.hidden = true; onPick?.(o); } }, o)));
+    box.hidden = !opts.length;
+  };
+  input.addEventListener("focus", show); input.addEventListener("input", show);
+  input.addEventListener("blur", () => setTimeout(() => { box.hidden = true; }, 150));
+  return box;
+}
+
+// Category field: built-in aisles (this list's first) and your own. Returns [input, suggestions].
+function catField(id, value, label, onPick) {
+  const input = h("input", { id, name: id, value: value ? catLabel(value) : "", maxlength: 30, placeholder: tr("cat.typePh"), "aria-label": label, autocomplete: "off", autocapitalize: "sentences" });
+  const { onList, all } = catOptions();
+  return [input, sugField(input, () => all.map(catLabel), new Set([...onList].map(catLabel)), onPick)];
 }
 
 async function addItem(text, pickedIcon, pickedCat) {
@@ -859,7 +880,8 @@ function newListSheet() {
   const create = e => { e.preventDefault(); const n = $("#newname")?.value.trim(); if (n) run(createList, n); };
   const join = e => { e.preventDefault(); const c = $("#jcode")?.value || ""; if (c.trim().length === 6) run(joinByCode, c); };
   const joinRow = h("form", { class: "row join-row", onsubmit: join },
-    h("label", { class: "grow" }, guest ? tr("listCode") : tr("home.joinCode"), h("input", { id: "jcode", name: "jcode", maxlength: 6, required: true, autocapitalize: "characters", autocomplete: "off", placeholder: "ABC123", class: "code-input" })),
+    // No labels: the placeholders say what each field is for.
+    h("input", { id: "jcode", name: "jcode", maxlength: 6, required: true, autocapitalize: "characters", autocomplete: "off", placeholder: guest ? tr("listCode") : tr("home.joinCode"), "aria-label": guest ? tr("listCode") : tr("home.joinCode"), class: "code-input grow" }),
     h("button", { type: "submit", class: guest ? "primary" : "" }, tr("joinList")));
   const f = h("div", { class: "panel sheet newlist" },
     h("form", { class: "sheet-head", onsubmit: create },
@@ -867,7 +889,7 @@ function newListSheet() {
       h("h2", { class: "grow", text: guest ? tr("home.joinTitle") : tr("home.newList") }),
       guest ? null : h("button", { class: "primary", type: "submit" }, tr("home.create"))),
     guest ? null : h("form", { onsubmit: create },
-      h("label", {}, tr("home.listName"), h("input", { id: "newname", name: "newname", maxlength: 40, required: true, autocomplete: "off", placeholder: tr("home.newListPh"), enterkeyhint: "done" }))),
+      h("input", { id: "newname", name: "newname", maxlength: 40, required: true, autocomplete: "off", placeholder: tr("home.newListPh"), "aria-label": tr("home.listName"), enterkeyhint: "done" })),
     joinRow,
     ui.nlErr ? h("p", { class: "err", text: ui.nlErr }) : null);
   return h("div", { class: "sheet-wrap" + (ui.nlAnim ? " anim" : ""), onclick: e => { if (e.target === e.currentTarget) close(); } }, f);
@@ -950,17 +972,21 @@ function addSheet(l) {
           onclick: () => { ui.addCatOpen = !ui.addCatOpen; render(); if (ui.addCatOpen) setTimeout(() => $("#acat")?.focus(), 0); } }, catLabel(ui.addCat || catFor(m.name, r)))] : []).filter(Boolean)); }
   };
   const close = () => { ui.adding = false; ui.justAdded = []; ui.addIcon = null; ui.addPicker = false; ui.addCat = null; ui.addCatOpen = false; render(); };
-  const form = h("form", { class: "panel sheet add", onsubmit: e => { e.preventDefault(); const v = input.value.trim(); if (!v) return; const ic = ui.addIcon, ct = ui.addCat; input.value = ""; ui.addIcon = null; ui.addPicker = false; ui.addCat = null; ui.addCatOpen = false; const parts = splitEntries(v);
+  const form = h("form", { class: "panel sheet add", "aria-label": tr("add.title"), onsubmit: e => { e.preventDefault(); const v = input.value.trim(); if (!v) return; const ic = ui.addIcon, ct = ui.addCat; input.value = ""; ui.addIcon = null; ui.addPicker = false; ui.addCat = null; ui.addCatOpen = false; const parts = splitEntries(v);
       if (parts.length > 1) (async () => { for (const t of parts) await addItem(t); })(); else addItem(v, ic, ct);
       input._sync(); input.focus(); } },
     h("div", { class: "sheet-head" },
       h("button", { type: "button", class: "ghost x", "aria-label": tr("close"), onclick: close }, iconEl("close")),
-      h("h2", { class: "grow", text: tr("add.title") }),
+      h("i", { class: "grow" }), // no title: the Add button says it
       h("button", { class: "primary", type: "submit", onpointerdown: e => e.preventDefault() }, tr("add"))), // keeps the keyboard up
     h("i", { class: "qadd-slot" }),
     h("div", { id: "addpreview", class: "preview" }),
-    ui.addCatOpen ? h("div", { class: "cat-pick" }, h("label", {}, tr("edit.aisle"), ...catField("acat", ui.addCat || (() => { const m = parseEntry($("#qadd")?.value || ""); return m.name ? catFor(m.name, recentFor(m.name)) : ""; })())),
-      h("button", { type: "button", class: "primary", onclick: () => { const v = catFromInput($("#acat")?.value); if (v) ui.addCat = v; ui.addCatOpen = false; render(); $("#qadd")?.focus(); } }, "OK")) : null,
+    ...(ui.addCatOpen ? (() => {
+      const apply = v => { v = catFromInput(v); if (v) ui.addCat = v; ui.addCatOpen = false; render(); $("#qadd")?.focus(); };
+      const [cin, sugs] = catField("acat", ui.addCat || (() => { const m = parseEntry($("#qadd")?.value || ""); return m.name ? catFor(m.name, recentFor(m.name)) : ""; })(), tr("edit.aisle"), apply);
+      cin.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); apply(cin.value); } });
+      return [h("div", { class: "cat-pick" }, cin, h("button", { type: "button", class: "primary", onclick: () => apply(cin.value) }, "OK")), sugs];
+    })() : []),
     ui.addPicker ? iconPicker(ui.addIcon || (() => { const m = parseEntry($("#qadd")?.value || ""); return m.name ? iconFor(m.name, recentFor(m.name)) : ""; })(), ic => { ui.addIcon = ic; ui.addPicker = false; render(); $("#qadd")?.focus(); }) : null,
     sugBox);
   return h("div", { class: "sheet-wrap" + (ui.addAnim ? " anim" : ""), onclick: e => { if (e.target === e.currentTarget) close(); } }, form);
@@ -1009,25 +1035,8 @@ function editSheet(i) {
   // Tap the emoji to change it.
   const toggle = which => { ui.editPicker = ui.editPicker === which ? null : which; render(); };
   const picker = ui.editPicker === "icon" ? iconPicker(f.dataset.icon, ic => { f.dataset.icon = ui.editIcon = ic; ui.editPicker = null; render(); }) : null;
-  // Category and label: plain text fields. While one has focus, matching suggestions show as chips below
-  // (categories: this list's first, then the aisles, your own; labels: the ones used on this list).
-  // Tapping one fills the field. Updated in place, no redraw, so the keyboard stays up.
-  const sugField = (input, options, here = new Set()) => {
-    const box = h("div", { class: "cat-list cat-sugs", role: "listbox", "aria-label": input.getAttribute("aria-label"), hidden: true });
-    const show = () => {
-      const q = input.value.trim().toLowerCase();
-      const opts = options().filter(o => { const l = o.toLowerCase(); return (!q || l.includes(q)) && l !== q; }).slice(0, 12);
-      box.replaceChildren(...opts.map(o => h("button", { type: "button", class: "chip" + (here.has(o) ? " here" : ""), role: "option", onpointerdown: e => e.preventDefault(),
-        onclick: () => { input.value = o; box.hidden = true; } }, o)));
-      box.hidden = !opts.length;
-    };
-    input.addEventListener("focus", show); input.addEventListener("input", show);
-    input.addEventListener("blur", () => setTimeout(() => { box.hidden = true; }, 150));
-    return box;
-  };
-  const catIn = h("input", { id: "ecat", name: "ecat", class: "grow", value: catLabel(cat), maxlength: 30, placeholder: tr("cat.typePh"), "aria-label": tr("edit.aisle"), autocomplete: "off", autocapitalize: "sentences" });
-  const { onList: catsHere, all: catsAll } = catOptions();
-  const catSugs = sugField(catIn, () => catsAll.map(catLabel), new Set([...catsHere].map(catLabel)));
+  // Category and label: text fields with suggestion chips (labels: the ones used on this list).
+  const [catIn, catSugs] = catField("ecat", cat, tr("edit.aisle")); catIn.classList.add("grow");
   const labIn = h("input", { id: "elabel", name: "elabel", class: "elabel", value: i.label || "", maxlength: 20, placeholder: tr("edit.labelPh"), "aria-label": tr("edit.label"), autocomplete: "off", autocapitalize: "sentences" });
   const labSugs = sugField(labIn, () => [...new Set(cur.items.map(x => x.label).filter(Boolean))].sort((a, b) => a.localeCompare(b, locale())));
   f.append(
