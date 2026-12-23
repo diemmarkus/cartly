@@ -1,7 +1,7 @@
-import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=83";
-import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=83";
-import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=83";
-import { legalDoc } from "./legal.js?v=83";
+import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=84";
+import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=84";
+import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=84";
+import { legalDoc } from "./legal.js?v=84";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
