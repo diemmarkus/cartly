@@ -8,7 +8,7 @@ Shared shopping lists for the family. Create a list, invite people with a link, 
 
 - Several named lists, each shared with its own people (invite link or 6-character code)
 - Google sign-in; guests can join a list with just a first name
-- Add sheet with amounts ("500g Mehl", "Eier x10"), automatic aisle and emoji from ~1,500 English and German (incl. Austrian) words in `items.js`, and one-tap suggestions of items the list buys often
+- Add sheet with amounts ("500g Mehl", "Eier x10"), automatic aisle and emoji from ~2,000 English and German (incl. Austrian) words in `items.js`, for groceries and for packing lists (clothing, travel, electronics, sport & leisure), and one-tap suggestions of items the list buys often
 - List grouped by aisle in shopping order; swipe right to tick off (or use the tick in the edit sheet), ticked items fly into "In the cart", **Clear** removes them (with Undo)
 - Optional link per item: paste it with the item (or alone, and the name comes from the address); the 🔗 on the item opens it
 - Tap an item to edit it (name, amount, link, category, emoji, share); swipe left = delete (with Undo)

@@ -1,9 +1,10 @@
 // Aisles and item icons. A new item gets its aisle and emoji from the first keyword that
 // matches its name (English and German). Aisles are listed in a typical walk through a
-// supermarket, so a list grouped by aisle reads in shopping order.
+// supermarket, so a list grouped by aisle reads in shopping order. Clothing, travel, electronics and
+// leisure follow after the groceries, for packing lists and other lists that aren't for the supermarket.
 
-export const CATS = ["produce", "bakery", "dairy", "meat", "deli", "frozen", "pantry", "breakfast", "drinks", "snacks", "household", "care", "baby", "pets", "other"];
-export const CAT_ICON = { produce: "🥦", bakery: "🥖", dairy: "🧀", meat: "🥩", deli: "🥪", frozen: "🧊", pantry: "🍝", breakfast: "🥣", drinks: "🥤", snacks: "🍫", household: "🧻", care: "🧴", baby: "🍼", pets: "🐾", other: "🛒" };
+export const CATS = ["produce", "bakery", "dairy", "meat", "deli", "frozen", "pantry", "breakfast", "drinks", "snacks", "household", "care", "baby", "pets", "clothes", "travel", "tech", "leisure", "other"];
+export const CAT_ICON = { produce: "🥦", bakery: "🥖", dairy: "🧀", meat: "🥩", deli: "🥪", frozen: "🧊", pantry: "🍝", breakfast: "🥣", drinks: "🥤", snacks: "🍫", household: "🧻", care: "🧴", baby: "🍼", pets: "🐾", clothes: "👕", travel: "🧳", tech: "🔌", leisure: "⚽", other: "🛒" };
 export const DEFAULT_ICON = "🛒";
 
 // [aisle, emoji, keywords…] — English and German (incl. Austrian) words. A keyword matches the start
@@ -119,7 +120,7 @@ const RULES = [
   ["household", "🔋", "batter", "battery", "batteries", "batterie", "batterien", "light bulb", "glühbirne", "leuchtmittel", "lampe", "kerze", "kerzen", "candle", "candles", "teelichter", "tealights", "feuerzeug", "lighter", "streichhölzer", "matches"],
   ["household", "📦", "alufolie", "aluminium foil", "foil", "tin foil", "frischhaltefolie", "cling film", "backpapier", "baking paper", "gefrierbeutel", "freezer bags", "zip bags", "ziploc", "sandwich bags", "jausensackerl", "strohhalme", "straws", "pappteller", "paper plates", "plastikbecher", "cups"],
   // Personal care
-  ["care", "🪥", "toothpaste", "zahnpasta", "zahncreme", "toothbrush", "zahnbürste", "zahnseide", "floss", "mundwasser", "mouthwash", "zahnbürstenköpfe", "aufsteckbürsten"],
+  ["care", "🪥", "toothpaste", "zahnpasta", "zahncreme", "toothbrush", "zahnbürste", "zahnseide", "floss", "mundwasser", "mouthwash", "zahnbürstenköpfe", "aufsteckbürsten", "zahnputzzeug"],
   ["care", "🧴", "shampoo", "conditioner", "spülung", "haarspülung", "shower", "duschgel", "shower gel", "body wash", "lotion", "bodylotion", "body lotion", "creme", "handcreme", "hand cream", "gesichtscreme", "face cream", "nivea", "sonnencreme", "sunscreen", "sonnenschutz", "after sun", "deo", "deodorant", "antitranspirant", "haargel", "hair gel", "haarspray", "hairspray", "lippenpflege", "lip balm", "labello", "vaseline"],
   ["care", "🧼", "soap", "seife", "handseife", "flüssigseife", "hand soap", "hand wash", "desinfektion", "sanitizer"],
   ["care", "💊", "medicine", "medikament", "medikamente", "pills", "tabletten", "vitamin", "vitamine", "vitamins", "magnesium", "plaster", "pflaster", "band-aid", "ibuprofen", "aspirin", "paracetamol", "mexalen", "nasenspray", "nose spray", "hustensaft", "cough syrup", "halstabletten", "lozenges", "thermometer", "kondome", "condoms"],
@@ -131,6 +132,131 @@ const RULES = [
   ["pets", "🐱", "cat food", "katzenfutter", "katzen", "whiskas", "felix", "sheba", "katzenstreu", "cat litter", "litter", "katzensnack"],
   ["pets", "🐶", "dog food", "hundefutter", "hunde", "pedigree", "hundeleckerli", "dog treats", "kauknochen", "gassisackerl", "poop bags", "kotbeutel"],
   ["pets", "🐾", "tierfutter", "pet food", "vogelfutter", "bird seed", "fischfutter", "fish food", "kleintierstreu", "heu", "hay"],
+  // Words that would otherwise be caught by a shorter packing-list word below
+  ["produce", "🍈", "passionsfrucht", "passionfruit", "rockmelon"],
+  ["produce", "🍍", "flugananas"],
+  ["produce", "🥦", "romanesco"],
+  ["produce", "🥬", "romana", "romaine", "römersalat"],
+  ["bakery", "🍰", "buchtel", "geburtstagstorte", "geburtstagskuchen", "birthday cake"],
+  ["bakery", "🥨", "partybreze"],
+  ["meat", "🦐", "kammmuschel", "jakobsmuschel", "scallop"],
+  ["meat", "🌭", "partywürst"],
+  ["pantry", "🫒", "reisessig"],
+  ["pantry", "🌾", "dekozucker", "ballaststoff"],
+  ["drinks", "💧", "water bottles", "wasserflaschen"],
+  ["snacks", "🍫", "ballisto"],
+  ["household", "🧹", "polsterreiniger"],
+  ["household", "📦", "deckel"],
+  // Travel & documents
+  ["travel", "🛂", "passport", "reisepass", "pass", "reisepässe", "kinderpass", "visa", "visum"],
+  ["travel", "🪪", "id card", "ausweis", "personalausweis", "driver s licen", "drivers licen", "driving licen", "führerschein", "e card", "ecard", "krankenkassenkarte", "health card", "insurance card", "versicherungskarte", "student card", "studentenausweis"],
+  ["travel", "🎫", "ticket", "fahrkarte", "zugticket", "bahnticket", "eintrittskarte", "vignette", "reservation", "reservierung", "booking", "buchung"],
+  ["travel", "✈️", "flight", "flug", "boarding", "bordkarte", "flugticket", "plane ticket"],
+  ["travel", "🏨", "hotel", "accommodation", "unterkunft"],
+  ["travel", "📄", "document", "dokument", "unterlagen", "paperwork", "travel insurance", "reiseversicherung", "versicherung", "impfpass", "vaccination", "allergiepass"],
+  ["travel", "💳", "credit card", "debit card", "bank card", "kreditkarte", "bankkarte", "bankomatkarte", "ec karte", "girokarte"],
+  ["travel", "💶", "cash", "bargeld", "money", "geld", "currency", "fremdwährung", "euros", "münzen", "coins"],
+  ["travel", "👛", "wallet", "purse", "geldbörse", "geldbeutel", "brieftasche", "portemonnaie", "portmonee"],
+  ["travel", "🔑", "key", "keys", "schlüssel", "hausschlüssel", "autoschlüssel", "car key", "house key"],
+  ["travel", "🔒", "padlock", "vorhängeschloss", "kofferschloss", "luggage lock", "fahrradschloss", "bike lock"],
+  ["travel", "🧳", "suitcase", "luggage", "koffer", "gepäck", "handgepäck", "carry on", "trolley", "reisetasche", "travel bag", "duffel", "packing cube", "packwürfel", "reise", "travel", "kofferwaage", "luggage scale", "gepäckanhänger"],
+  ["travel", "🎒", "backpack", "rucksack", "daypack", "wanderrucksack", "tagesrucksack", "schultasche", "school bag"],
+  ["travel", "🗺️", "map", "maps", "landkarte", "stadtplan", "wanderkarte", "reiseführer", "guidebook", "travel guide"],
+  ["travel", "☂️", "umbrella", "regenschirm", "schirm"],
+  ["travel", "🛌", "neck pillow", "travel pillow", "nackenkissen", "nackenhörnchen", "reisekissen", "pillow", "kissen", "polster", "blanket", "decke", "reisedecke", "bettwäsche", "bed linen", "bed sheet", "leintuch", "bettlaken", "schlafsack", "sleeping bag", "hüttenschlafsack"],
+  ["travel", "😴", "sleep mask", "eye mask", "schlafmaske", "schlafbrille", "earplug", "ear plug", "ohrstöpsel", "ohropax", "oropax"],
+  ["travel", "🚰", "water bottle", "trinkflasche", "wasserflasche", "thermosflasche", "thermoskanne", "thermos", "drinking bottle"],
+  ["travel", "🚗", "warnweste", "safety vest", "autopapiere", "car papers", "zulassung", "zulassungsschein", "fahrzeugschein", "kindersitz", "car seat", "dachbox", "roof box", "mietwagen", "rental car"],
+  // Clothing
+  ["clothes", "👕", "t shirt", "tshirt", "shirt", "leiberl", "top", "tops", "tank top", "polo", "poloshirt", "unterhemd", "undershirt", "clothes", "clothing", "kleidung", "gewand", "langarmshirt", "sportkleidung", "kinderkleidung", "kindergewand", "kleiderbügel", "sportswear"],
+  ["clothes", "👔", "dress shirt", "hemd", "tie", "krawatte", "suit", "anzug"],
+  ["clothes", "👚", "blouse", "bluse", "cardigan", "strickjacke"],
+  ["clothes", "🧶", "sweater", "jumper", "pullover", "pulli", "hoodie", "sweatshirt", "fleece", "wolle", "wool", "yarn"],
+  ["clothes", "👖", "trousers", "jeans", "hose", "hosen", "leggings", "jogginghose", "sweatpants", "regenhose", "wanderhose", "skihose", "ski pants", "pants", "chino"],
+  ["clothes", "🩳", "shorts", "kurze hose", "kurze hosen", "badehose", "badeshorts", "swim trunks", "swim shorts", "swimming trunks"],
+  ["clothes", "👗", "dress", "dresses", "kleid", "kleider", "sommerkleid", "abendkleid", "skirt", "rock", "röcke", "dirndl"],
+  ["clothes", "🩲", "underwear", "underpants", "unterwäsche", "unterhose", "unterhosen", "boxershorts", "boxers", "boxer shorts", "briefs", "panties", "slip", "slips", "thermal underwear", "thermounterwäsche"],
+  ["clothes", "👙", "bikini", "bra", "bras", "bh", "bhs", "sport bh", "sports bra"],
+  ["clothes", "🩱", "swimsuit", "swimwear", "badeanzug", "badesachen", "schwimmsachen", "badekleidung", "swimming costume", "bathing suit"],
+  ["clothes", "🧦", "sock", "socke", "socken", "strumpf", "strümpfe", "strumpfhose", "tights", "wandersocken", "skisocken"],
+  ["clothes", "🧥", "jacket", "jacke", "coat", "mantel", "regenjacke", "rain jacket", "raincoat", "winterjacke", "winter jacket", "winter coat", "skijacke", "ski jacket", "daunenjacke", "down jacket", "softshell", "windbreaker", "regenmantel", "regenponcho", "poncho", "lederjacke"],
+  ["clothes", "👟", "shoes", "shoe", "schuh", "sneaker", "turnschuh", "laufschuh", "sportschuh", "trainers", "running shoe", "hausschuh", "slippers"],
+  ["clothes", "🥾", "boots", "stiefel", "hiking boot", "hiking shoe", "wanderschuh", "bergschuh", "winterschuh", "gummistiefel", "wellies"],
+  ["clothes", "👠", "heels", "high heels", "stöckelschuh", "pumps"],
+  ["clothes", "🩴", "flip flop", "flipflop", "sandal", "schlapfen", "badeschlapfen", "badeschuh", "badelatschen", "water shoe"],
+  ["clothes", "🧢", "cap", "caps", "kappe", "kapperl", "baseball cap", "basecap", "beanie", "haube", "mütze", "wollmütze"],
+  ["clothes", "👒", "hat", "hats", "hut", "hüte", "sun hat", "sonnenhut", "strohhut"],
+  ["clothes", "🧣", "scarf", "scarves", "schal", "halstuch"],
+  ["clothes", "🧤", "gloves", "handschuh", "fäustlinge", "mittens", "skihandschuh"],
+  ["clothes", "🕶️", "sunglasses", "sonnenbrille"],
+  ["clothes", "👓", "glasses", "brille", "lesebrille", "reading glasses", "brillenetui", "ersatzbrille"],
+  ["clothes", "👜", "handbag", "handtasche", "umhängetasche", "bauchtasche", "belt bag", "fanny pack", "belt", "gürtel"],
+  ["clothes", "🛏️", "pyjama", "pajama", "schlafanzug", "nachthemd", "nightgown", "sleepwear", "bathrobe", "bademantel"],
+  ["clothes", "💍", "jewelry", "jewellery", "schmuck", "necklace", "halskette", "earring", "ohrring", "bracelet", "armband"],
+  ["clothes", "⌚", "watch", "uhr", "armbanduhr", "smartwatch", "apple watch"],
+  // Electronics
+  ["tech", "🔌", "charger", "charging cable", "ladegerät", "ladekabel", "ladestation", "adapter", "reiseadapter", "travel adapter", "steckdosenadapter", "power adapter", "plug adapter", "usb", "usb kabel", "usb cable", "cable", "kabel", "verlängerungskabel", "extension cord", "mehrfachstecker", "power strip", "netzteil", "handyladegerät", "phone charger"],
+  ["tech", "🔋", "power bank", "powerbank"],
+  ["tech", "📱", "phone", "mobile phone", "handy", "smartphone", "iphone", "handyhülle", "phone case", "sim card", "sim karte", "esim", "tablet", "ipad", "kindle", "e reader", "ereader", "ebook reader"],
+  ["tech", "💻", "laptop", "notebook", "macbook", "computer"],
+  ["tech", "🎧", "headphone", "earphone", "earbud", "airpods", "headset", "kopfhörer"],
+  ["tech", "📷", "camera", "kamera", "gopro", "tripod", "stativ", "selfie stick", "objektiv"],
+  ["tech", "💾", "sd card", "sd karte", "memory card", "speicherkarte", "usb stick", "festplatte", "hard drive"],
+  ["tech", "🔊", "speaker", "lautsprecher", "bluetooth box", "musikbox"],
+  ["tech", "🎮", "nintendo", "playstation", "xbox", "controller", "spielkonsole", "game console"],
+  // Sport, beach, camping & leisure
+  ["leisure", "🏖️", "beach", "strand", "strandtuch", "beach towel", "badetuch", "handtuch", "handtücher", "towel", "strandtasche", "beach bag", "strandmatte", "sonnenschirm", "parasol", "strandmuschel"],
+  ["leisure", "🤿", "snorkel", "schnorchel", "diving", "taucher", "taucherbrille", "diving mask", "flossen"],
+  ["leisure", "🥽", "goggles", "swimming goggles", "schwimmbrille", "skibrille", "ski goggles"],
+  ["leisure", "🛟", "schwimmflügel", "armbands", "schwimmreifen", "swim ring", "life jacket", "life vest", "schwimmweste", "luftmatratze", "air mattress", "lilo"],
+  ["leisure", "⛺", "tent", "zelt", "camping", "heringe zelt", "tent pegs", "isomatte", "sleeping mat", "sleeping pad", "campingkocher", "camping stove", "campingstuhl", "camping chair", "hängematte", "hammock"],
+  ["leisure", "🔦", "flashlight", "torch", "taschenlampe", "stirnlampe", "headlamp", "head torch"],
+  ["leisure", "🧭", "compass", "kompass", "hiking", "wandern", "wanderstock", "wanderstöcke", "hiking pole", "trekking"],
+  ["leisure", "🎿", "ski", "skis", "schi", "skischuh", "ski boot", "skistock", "skistöcke", "ski pole", "skipass", "ski pass", "langlauf"],
+  ["leisure", "🏂", "snowboard"],
+  ["leisure", "🛷", "sled", "sledge", "schlitten", "rodel", "bob"],
+  ["leisure", "⛑️", "helmet", "helm", "skihelm", "fahrradhelm", "radhelm", "bike helmet"],
+  ["leisure", "🚲", "bike", "bicycle", "fahrrad", "fahrradpumpe", "bike pump", "radhose"],
+  ["leisure", "🎣", "fishing", "angelrute", "angelschein", "angelzeug"],
+  ["leisure", "⚽", "ball", "football", "fußball", "soccer"],
+  ["leisure", "🎾", "tennis"],
+  ["leisure", "🏸", "badminton", "federball"],
+  ["leisure", "🧘", "yoga", "yogamatte", "yoga mat"],
+  ["leisure", "🏋️", "gym", "fitness", "sportsachen", "sportzeug", "hantel", "dumbbell"],
+  ["leisure", "📚", "book", "books", "buch", "bücher", "novel", "roman", "magazine", "zeitschrift", "zeitung", "newspaper", "kinderbuch"],
+  ["leisure", "🃏", "playing cards", "card game", "spielkarten", "kartenspiel", "uno"],
+  ["leisure", "🎲", "board game", "brettspiel", "game", "games", "spiel", "spiele", "reisespiel", "travel game", "würfel"],
+  ["leisure", "🧩", "puzzle", "lego"],
+  ["leisure", "🧸", "toy", "toys", "spielzeug", "kuscheltier", "stofftier", "teddy", "cuddly toy", "sandspielzeug", "beach toys"],
+  ["leisure", "🔥", "charcoal", "grillkohle", "holzkohle", "grillanzünder", "firelighter", "firewood", "brennholz", "feuerholz"],
+  ["leisure", "🧺", "picnic", "picknick", "picknickdecke", "picnic blanket", "cool box", "coolbox", "cooler", "kühlbox", "kühltasche", "cool bag"],
+  // Toiletries and first aid for the washbag
+  ["care", "👝", "toiletr", "waschzeug", "wash bag", "washbag", "toiletry bag", "kulturbeutel", "kulturtasche", "waschbeutel", "necessaire", "kosmetiktasche", "makeup bag"],
+  ["care", "🧴", "sun cream", "suncream", "sun lotion", "sonnenmilch", "sonnenspray", "sonnenöl", "aftersun", "feuchtigkeitscreme", "moisturiser", "moisturizer"],
+  ["care", "🦟", "insect repellent", "insect spray", "bug spray", "mosquito", "insektenspray", "insektenschutz", "mückenspray", "mückenschutz", "gelsenspray", "gelsenschutz", "gelsenstecker", "moskitonetz", "zeckenspray", "zeckenzange", "tick remover"],
+  ["care", "🩹", "first aid", "erste hilfe", "verband", "verbandszeug", "verbandskasten", "bandage", "blister plaster", "blasenpflaster"],
+  ["care", "💊", "reiseapotheke", "medication", "painkiller", "schmerzmittel", "schmerztabletten", "motion sickness", "reisetabletten", "reisekaugummi", "allergietabletten", "antihistamin", "durchfallmittel", "elektrolyte", "electrolytes", "the pill", "antibabypille"],
+  ["care", "🪮", "comb", "kamm", "hairbrush", "hair brush", "haarbürste", "bürste"],
+  ["care", "💨", "hair dryer", "hairdryer", "föhn", "haartrockner", "glätteisen", "hair straightener", "lockenstab"],
+  ["care", "💄", "lipstick", "lippenstift", "foundation", "concealer", "eyeliner", "lidschatten", "kosmetik", "cosmetics", "perfume", "parfum", "parfüm"],
+  ["care", "💅", "nail file", "nagelfeile", "nail scissors", "nagelschere", "nail clipper", "nagelzwicker", "nagelknipser", "tweezers", "pinzette"],
+  ["care", "👁️", "contact lens", "contacts", "kontaktlinsen", "linsenmittel", "contact solution", "eye drops", "augentropfen"],
+  ["care", "😷", "ffp2", "face mask", "mundschutz"],
+  // Baby on the road
+  ["baby", "👶", "stroller", "pushchair", "buggy", "kinderwagen", "babyphone", "babyfon", "baby monitor", "babytrage", "baby carrier", "travel cot", "reisebett", "lätzchen", "strampler", "babykleidung", "baby clothes"],
+  // Home, tools & school
+  ["household", "🧺", "wäschesack", "laundry bag", "wäscheleine", "clothesline", "reisewaschmittel", "travel detergent"],
+  ["household", "🔧", "tools", "werkzeug", "screwdriver", "schraubenzieher", "schraubendreher", "schrauben", "screws", "hammer", "bohrer", "drill", "dübel", "klebeband", "duct tape", "taschenmesser", "pocket knife", "swiss army knife"],
+  ["household", "🪡", "sewing kit", "nähset", "nähzeug", "sicherheitsnadel", "safety pin"],
+  ["household", "✂️", "scissors", "schere"],
+  ["household", "🎨", "paint", "wandfarbe", "malfarben", "pinsel", "paintbrush", "buntstifte", "crayons", "coloured pencils", "colored pencils"],
+  ["household", "🖊️", "pen", "pens", "pencil", "stift", "kugelschreiber", "kuli", "bleistift", "filzstift"],
+  ["household", "📓", "notepad", "exercise book", "notizbuch", "notizblock", "schulheft", "hefte", "diary", "tagebuch"],
+  ["household", "🪴", "houseplant", "zimmerpflanze", "blumenerde", "potting soil", "blumentopf", "plant pot"],
+  // Parties
+  ["other", "🎈", "balloon", "luftballon", "ballon"],
+  ["other", "🎉", "party", "partydeko", "decoration", "dekoration", "deko", "konfetti", "confetti", "girlande"],
+  ["other", "🎂", "birthday", "geburtstag"],
   // Other
   ["other", "💐", "flower", "flowers", "blume", "blumen", "blumenstrauß", "bouquet", "tulpen", "tulips", "rosen", "roses"],
   ["other", "🎁", "geschenk", "gift", "present", "geschenkpapier", "wrapping paper", "karte", "card", "birthday card", "geburtstagskarte"],
@@ -150,6 +276,13 @@ export function guess(name) {
       if (hit && k.length > len) { best = { cat, icon }; len = k.length; }
     }
   return best || { cat: "other", icon: DEFAULT_ICON };
+}
+
+// Items added before Cartly knew their word sit under "Other" with the default icon. Show them as the
+// vocabulary knows them now, unless the category was picked by hand.
+export function relearn(i) {
+  if (i.catSet || (i.cat && i.cat !== "other") || (i.icon && i.icon !== DEFAULT_ICON)) return i;
+  const g = guess(i.name); return g.icon === DEFAULT_ICON ? i : { ...i, ...g };
 }
 
 // "2 milk", "milk 2", "500g Mehl", "3x Äpfel", "Eier x10" → { name, qty }.
