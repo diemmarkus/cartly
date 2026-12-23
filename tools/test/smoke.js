@@ -364,6 +364,7 @@ fs.mkdirSync(OUT, { recursive: true });
     await p.click(".tab--add"); await p.waitForTimeout(300);
     ok("+ on the Lists tab opens the new-list sheet: one field, no title, no ✕", await p.$(".sheet.newlist #newname") !== null && (await p.$$(".sheet.newlist input")).length === 1 && !(await p.$(".sheet.newlist h2")) && !(await p.$(".sheet.newlist .x")));
     ok("placeholder explains name or code", /name/i.test(await p.getAttribute("#newname", "placeholder")) && /code/i.test(await p.getAttribute("#newname", "placeholder")));
+    ok("Create is gray until something is typed", await p.$(".sheet.newlist .nl-go:disabled") !== null);
     { const label = async v => { await p.fill("#newname", v); await p.waitForTimeout(50); return (await p.textContent(".sheet.newlist .nl-go")).trim(); };
       ok("a code turns Create into Join; names stay Create", await label("abc123") === "Join" && await label("https://x.example/cartly/#join-ABC123") === "Join" && await label("Garten") === "Create" && await label("Weekend") === "Create"); }
     await shot("newlist-sheet");
@@ -373,6 +374,8 @@ fs.mkdirSync(OUT, { recursive: true });
     await shot("empty");
     await p.click(".empty.tappable"); await p.waitForTimeout(300);
     ok("tapping the empty list opens the add sheet", await p.$(".sheet.add") !== null);
+    await shot("add-empty");
+    ok("Add is gray until something is typed", await p.$(".sheet.add .add-go:disabled") !== null && await (async () => { await p.fill("#qadd", "  "); const a = await p.$(".sheet.add .add-go:disabled") !== null; await p.fill("#qadd", "x"); const b = await p.$(".sheet.add .add-go:not(:disabled)") !== null; await p.fill("#qadd", ""); return a && b; })());
     { const drag = async (sel, dy) => { const b = await (await p.$(sel)).boundingBox(); const x = b.x + b.width / 2, y = b.y + 12;
         await p.mouse.move(x, y); await p.mouse.down(); for (let i = 1; i <= 8; i++) await p.mouse.move(x, y + dy * i / 8); await p.mouse.up(); await p.waitForTimeout(350); };
       await drag(".sheet.add", 40);

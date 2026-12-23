@@ -1,7 +1,7 @@
-import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=84";
-import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=84";
-import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=84";
-import { legalDoc } from "./legal.js?v=84";
+import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=85";
+import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=85";
+import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=85";
+import { legalDoc } from "./legal.js?v=85";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -948,8 +948,8 @@ function newListSheet() {
   const input = h("input", { id: "newname", name: "newname", maxlength: 300, required: true, autocomplete: "off", enterkeyhint: "go",
     placeholder: guest ? tr("listCode") : tr("home.nameOrCode"), "aria-label": guest ? tr("listCode") : tr("home.nameOrCode"), class: "grow" + (guest ? " code-input" : ""),
     autocapitalize: guest ? "characters" : "sentences" });
-  const go = h("button", { class: "primary nl-go", type: "submit" }, guest ? tr("joinList") : tr("home.create"));
-  const sync = () => { if (!guest) go.textContent = joinCodeIn(input.value) ? tr("joinList") : tr("home.create"); };
+  const go = h("button", { class: "primary nl-go", type: "submit", disabled: true }, guest ? tr("joinList") : tr("home.create"));
+  const sync = () => { go.disabled = !input.value.trim(); if (!guest) go.textContent = joinCodeIn(input.value) ? tr("joinList") : tr("home.create"); }; // gray until something is typed
   input.addEventListener("input", sync);
   const submit = e => {
     e.preventDefault(); const v = input.value.trim(); if (!v) return;
@@ -1018,6 +1018,7 @@ function addSheet(l) {
   // Suggestions: items the list has bought before and that aren't on it now, most frequent first;
   // while typing, the ones whose name contains what was typed.
   input._sync = () => {
+    $(".sheet.add .add-go")?.toggleAttribute("disabled", !input.value.trim()); // gray until something is typed
     const q = recKey(parseEntry(input.value).name);
     const have = new Set(openItems().map(i => recKey(i.name)));
     const recents = Object.entries(l.recents || {}).filter(([k]) => !have.has(k) && (!q || k.includes(q) && k !== q))
@@ -1048,7 +1049,7 @@ function addSheet(l) {
     // of the form (see syncAddSheet); the CSS grid puts the three on one line.
     h("button", { type: "button", class: "sr-only", onclick: close }, tr("close")), // no visible ✕: swipe down, tap outside or Esc
     h("i", { class: "qadd-slot" }),
-    h("button", { class: "primary add-go", type: "submit", onpointerdown: e => e.preventDefault() }, tr("add")), // keeps the keyboard up
+    h("button", { class: "primary add-go", type: "submit", disabled: !input.value.trim(), onpointerdown: e => e.preventDefault() }, tr("add")), // keeps the keyboard up
     h("div", { id: "addpreview", class: "preview" }),
     ...(ui.addCatOpen ? (() => {
       const apply = v => { v = catFromInput(v); if (v) ui.addCat = v; ui.addCatOpen = false; render(); $("#qadd")?.focus(); };
