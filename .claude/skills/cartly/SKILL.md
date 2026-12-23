@@ -16,7 +16,7 @@ Shared grocery lists, built as a sibling of MoneTrip (diemmarkus/monetrip) with 
 | File | What it is |
 |---|---|
 | `app.js` | The whole app: Firebase, state, views (`h()` builds DOM, `render()` redraws `#app` and restores input values by `id`), actions. |
-| `items.js` | `CATS` (aisles in shopping order), `CAT_ICON`, `RULES` (aisle, emoji, EN/DE keywords), `guess(name)` (longest keyword wins; ≤3-letter keywords must be whole words), `parseQuick("2 Milch")` → `{name, qty}`. Add vocabulary here. |
+| `items.js` | `CATS` (aisles in shopping order), `CAT_ICON`, `RULES` (aisle, emoji, EN/DE keywords), `guess(name)` (longest keyword wins; ≤3-letter keywords must be whole words), `parseQuick("2 Milch")` → `{name, qty}`. Add vocabulary here; keywords match word starts, so check a new short one doesn't catch groceries ("pass" vs "passata"). Hyphens and apostrophes in names become spaces, so write keywords that way ("t shirt"). `relearn(item)` upgrades old "Other"/🛒 items to newly added words when shown. |
 | `i18n.js` | `DICT.en` / `DICT.de`; every UI string, incl. `cat.<aisle>`. New aisle → add both names. |
 | `legal.js` | Imprint and privacy (Austrian law). Operator details are Markus's real ones. Keep `STORAGE` in sync with localStorage keys (`ct-lang`, `ct-theme`, `ct-snap`, ...). |
 | `sw.js` | Offline cache, same as MoneTrip: page stale-while-revalidate, `?v=` files cache-first. `warm()` prefetches every file the page names on install and when a new deploy arrives (before telling open pages), so starts and update reloads need no network. |

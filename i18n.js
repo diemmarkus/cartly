@@ -63,7 +63,7 @@ const DICT = {
 
     "cat.produce": "Fruit & veg", "cat.bakery": "Bakery", "cat.dairy": "Dairy & eggs", "cat.meat": "Meat & fish", "cat.deli": "Deli", "cat.breakfast": "Breakfast & coffee",
     "cat.frozen": "Frozen", "cat.pantry": "Pantry", "cat.drinks": "Drinks", "cat.snacks": "Snacks & sweets",
-    "cat.household": "Household", "cat.care": "Personal care", "cat.baby": "Baby", "cat.pets": "Pets", "cat.other": "Other",
+    "cat.household": "Household", "cat.care": "Personal care", "cat.baby": "Baby", "cat.pets": "Pets", "cat.clothes": "Clothing", "cat.travel": "Travel", "cat.tech": "Electronics", "cat.leisure": "Sport & leisure", "cat.other": "Other",
 
     "tab.nav": "Main", "tab.list": "List", "tab.lists": "Lists",
     "photo.add": "Add a photo", "photo.change": "Change photo", "photo.remove": "Remove photo", "photo.failed": "Couldn't use that photo. Please try another.",
@@ -133,7 +133,7 @@ const DICT = {
 
     "cat.produce": "Obst & Gemüse", "cat.bakery": "Backwaren", "cat.dairy": "Milchprodukte & Eier", "cat.meat": "Fleisch & Fisch", "cat.deli": "Feinkost & Wurst", "cat.breakfast": "Frühstück & Kaffee",
     "cat.frozen": "Tiefkühl", "cat.pantry": "Vorrat", "cat.drinks": "Getränke", "cat.snacks": "Snacks & Süßes",
-    "cat.household": "Haushalt", "cat.care": "Drogerie", "cat.baby": "Baby", "cat.pets": "Tierbedarf", "cat.other": "Sonstiges",
+    "cat.household": "Haushalt", "cat.care": "Drogerie", "cat.baby": "Baby", "cat.pets": "Tierbedarf", "cat.clothes": "Kleidung", "cat.travel": "Reise", "cat.tech": "Elektronik", "cat.leisure": "Sport & Freizeit", "cat.other": "Sonstiges",
 
     "tab.nav": "Navigation", "tab.list": "Liste", "tab.lists": "Listen",
     "photo.add": "Foto hinzufügen", "photo.change": "Foto ändern", "photo.remove": "Foto entfernen", "photo.failed": "Das Foto hat nicht geklappt. Probier ein anderes.",

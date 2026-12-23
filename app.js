@@ -1,7 +1,7 @@
-import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=85";
-import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=85";
-import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=85";
-import { legalDoc } from "./legal.js?v=85";
+import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=86";
+import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, relearn, DEFAULT_ICON, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=86";
+import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=86";
+import { legalDoc } from "./legal.js?v=86";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -295,7 +295,7 @@ function listenList() {
   cur.unsubs.push(onSnapshot(collection(db, "lists", id, "items"), { includeMetadataChanges: true }, s => {
     setBusy("items", s.metadata?.fromCache ? "on" : "off");
     if (s.empty && s.metadata?.fromCache && (!cur.loaded || cur.fromSnap)) return;
-    cur.items = s.docs.map(d => ({ id: d.id, ...d.data() })); cur.loaded = true; cur.fromSnap = false; render();
+    cur.items = s.docs.map(d => freshItem({ id: d.id, ...d.data() })); cur.loaded = true; cur.fromSnap = false; render();
   }, () => setBusy("items", "off")));
 }
 function closeList() { settling.clear(); clearTimeout(settleT); setBusy("items", "off"); cur.unsubs.forEach(u => u()); cur = { id: null, list: null, items: [], unsubs: [], loaded: false }; ui.cartOpen = false; ui.edit = null; ui.settings = false; ui.adding = false; ui.newList = false; ui.justAdded = []; }
@@ -447,9 +447,9 @@ function iconUpd(l, name, icon) {
 const sharedIcon = (k, l) => l?.icons?.[k] || lists.find(x => x.id !== l?.id && x.icons?.[k])?.icons[k];
 function iconFor(name, r) {
   const k = recKey(name), g = guess(name).icon;
-  return cur.list?.icons?.[k] || (r?.icon && r.icon !== g ? r.icon : "") || sharedIcon(k, cur.list) || myIcons()[itemKey(name)] || r?.icon || g;
+  return cur.list?.icons?.[k] || (r?.icon && r.icon !== g && r.icon !== DEFAULT_ICON ? r.icon : "") || sharedIcon(k, cur.list) || myIcons()[itemKey(name)] || g;
 }
-// The picker: a grid of grocery emojis plus a field for any emoji from the keyboard.
+// The picker: a grid of the vocabulary's emojis plus a field for any emoji from the keyboard.
 function iconPicker(current, onPick) {
   const grid = h("div", { class: "icon-picks", role: "listbox", "aria-label": tr("edit.icon") });
   const mark = ic => grid.querySelectorAll(".icon-pick").forEach(b => { b.classList.toggle("on", b.textContent === ic); b.setAttribute("aria-selected", String(b.textContent === ic)); });
@@ -475,9 +475,13 @@ function rememberMyCat(name, cat) {
   const keys = Object.keys(m); if (keys.length > 300) delete m[keys[0]];
   try { localStorage.setItem(CATS_KEY, JSON.stringify(m)); } catch {}
 }
-const catFor = (name, r) => r?.cat || myCats()[itemKey(name)] || guess(name).cat;
+// An own category with the name of a (newer) built-in one is that one ("Reise" typed before Travel existed).
+const freshItem = i => { i = relearn(i); const cat = i.cat && catFromInput(i.cat); return cat && cat !== i.cat ? { ...i, cat } : i; };
+// A remembered "Other" with the default icon only means the word wasn't known then: ask the vocabulary again.
+const unknownThen = r => (r.cat || "other") === "other" && (r.icon || DEFAULT_ICON) === DEFAULT_ICON;
+const catFor = (name, r) => (r?.cat && !unknownThen(r) && catFromInput(r.cat)) || myCats()[itemKey(name)] || guess(name).cat;
 // Your own categories in use on this list (items + remembered), for the suggestions.
-const customCats = () => [...new Set([...cur.items.map(i => i.cat), ...Object.values(cur.list?.recents || {}).map(r => r.cat), ...Object.values(myCats())]
+const customCats = () => [...new Set([...cur.items.map(i => i.cat), ...Object.values(cur.list?.recents || {}).map(r => r.cat), ...Object.values(myCats())].map(catFromInput)
   .filter(c => c && !CATS.includes(c)))].sort((a, b) => a.localeCompare(b, locale()));
 // A text field with suggestions: while it has focus, matching options show as chips below it (no
 // <datalist>: on Android that draws a dropdown arrow and a strip above the keyboard). Typing filters,
@@ -1383,7 +1387,7 @@ const snap = (() => {
   if (!s || ui.share || /^#join-/.test(location.hash)) return s;
   me = s.me; lists = s.lists || []; listsLoaded = true;
   const want = (location.hash.match(/^#list-([a-z0-9]+)$/) || [])[1] || lastListId();
-  if (want && s.list?.id === want) { cur.id = want; cur.list = s.list.list; cur.items = s.list.items || []; cur.loaded = true; cur.fromSnap = true; }
+  if (want && s.list?.id === want) { cur.id = want; cur.list = s.list.list; cur.items = (s.list.items || []).map(freshItem); cur.loaded = true; cur.fromSnap = true; }
   else if (want) { cur.id = want; cur.list = lists.find(l => l.id === want) || null; } // its items come with Firebase
   s.used = true;
   render();

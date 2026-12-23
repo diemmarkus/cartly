@@ -313,6 +313,24 @@ fs.mkdirSync(OUT, { recursive: true });
     await shot("settings-photo");
     await p.click(".list-title"); await p.waitForTimeout(200);
 
+    // Packing list: words for clothes, travel, electronics …; old items under "Other" pick up new words
+    const packed = await p.evaluate(async () => { const m = await import("./items.js");
+      return ["Reisepass", "T-Shirts", "Phone charger", "Badetuch", "Reis", "Passata", "Kabeljau", "Romanasalat"].map(n => m.guess(n)).map(g => g.cat + g.icon).join(" "); });
+    ok("packing words known, groceries that start alike stay groceries", packed === "travel🛂 clothes👕 tech🔌 leisure🏖️ pantry🍚 pantry🥫 meat🐟 produce🥬");
+    await p.evaluate(() => { const put = (id, d) => window.__store.set("lists/l1/items/" + id, { qty: "", cat: "other", icon: "🛒", done: false, at: 50, by: "u1", ...d });
+      put("p1", { name: "Koffer" }); put("p2", { name: "Socken", catSet: true }); put("p3", { name: "Reiseadapter", cat: "Travel", icon: "⭐", catSet: true });
+      window.__store.get("lists/l1").recents.sonnenbrille = { name: "Sonnenbrille", cat: "other", icon: "🛒", n: 1, last: 1 }; window.__fire(); });
+    await p.waitForTimeout(300);
+    const inCat = c => p.$$eval(`#items .aisle[data-cat="${c}"] .swipe`, e => e.map(x => x.textContent).join("|")).catch(() => "");
+    const tv = await inCat("travel"), ot = await inCat("other");
+    ok("old items under Other show the new emoji and category, hand-picked ones stay", /🧳.*Koffer/.test(tv) && /⭐.*Reiseadapter/.test(tv) && /🛒.*Socken/.test(ot));
+    await p.click(".tab--add"); await p.fill("#qadd", "Sonnenbrille"); await p.waitForTimeout(150);
+    ok("a word remembered as unknown uses the new vocabulary", (await p.textContent("#addpreview .ico-btn")) === "🕶️" && (await p.textContent("#addpreview .cat-chip")) === "Clothing");
+    await p.keyboard.press("Escape"); await p.waitForTimeout(300);
+    await shot("packing");
+    await p.evaluate(() => { for (const k of ["p1", "p2", "p3"]) window.__store.delete("lists/l1/items/" + k); delete window.__store.get("lists/l1").recents.sonnenbrille; window.__fire(); });
+    await p.waitForTimeout(200);
+
     // Own categories: type one while adding (remembered), and a typed built-in name maps to that aisle
     await p.click(".tab--add"); await p.waitForTimeout(300);
     await p.fill("#qadd", "Shampoo"); await p.waitForTimeout(50);
