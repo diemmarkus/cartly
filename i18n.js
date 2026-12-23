@@ -36,7 +36,7 @@ const DICT = {
     listCode: "List code", joinList: "Join",
 
     "arch.archive": "Archive", "arch.restore": "Restore", "arch.done": "{name} archived", "arch.restored": "{name} is back in your lists", "arch.failed": "That didn't work. Try again.",
-    "arch.show": "Show archived lists", "arch.hide": "Back to your lists", "arch.title": "Archived lists", "arch.hint": "Only hidden for you. Swipe ← to put a list back.", "arch.allArchived": "All your lists are archived. Tap the archive button to see them.",
+    "arch.show": "Show archived lists", "arch.hide": "Back to your lists", "arch.title": "Archived lists", "arch.hint": "Only hidden for you. Swipe → to put a list back, ← to delete it.", "arch.allArchived": "All your lists are archived. Tap the archive button to see them.",
     "home.yourLists": "Your lists", "home.people": { one: "Just you", other: "{n} people" },
     "home.empty": "No lists yet. Tap here to create one.",
     "home.emptyGuest": "No lists yet. Tap here to join one with its code.",
@@ -52,7 +52,7 @@ const DICT = {
     "invite.text": "Join my shopping list “{name}” on Cartly",
     "invite.copied": "Invite link copied", "invite.codeCopied": "List code copied",
     "del.button": "Delete list", "del.confirm": "Delete “{name}” and all its items for everyone?", "del.done": "“{name}” deleted",
-    "leave.button": "Leave list", "leave.confirm": "Leave “{name}”? You can join again with the code.",
+    "leave.button": "Leave list", "leave.short": "Leave", "leave.confirm": "Leave “{name}”? You can join again with the code.",
 
     "add.title": "Add", "add.label": "What do you need?", "add.ph": "2 milk, bread…",
     "item.alreadyShort": "{name} (already on the list)",
@@ -106,7 +106,7 @@ const DICT = {
     listCode: "Listencode", joinList: "Beitreten",
 
     "arch.archive": "Archivieren", "arch.restore": "Zurückholen", "arch.done": "{name} archiviert", "arch.restored": "{name} ist wieder bei deinen Listen", "arch.failed": "Das hat nicht geklappt. Bitte nochmal versuchen.",
-    "arch.show": "Archivierte Listen zeigen", "arch.hide": "Zurück zu deinen Listen", "arch.title": "Archiv", "arch.hint": "Nur für dich ausgeblendet. ← wischen holt eine Liste zurück.", "arch.allArchived": "Alle deine Listen sind archiviert. Tipp auf das Archiv-Symbol, um sie zu sehen.",
+    "arch.show": "Archivierte Listen zeigen", "arch.hide": "Zurück zu deinen Listen", "arch.title": "Archiv", "arch.hint": "Nur für dich ausgeblendet. → wischen holt eine Liste zurück, ← löscht sie.", "arch.allArchived": "Alle deine Listen sind archiviert. Tipp auf das Archiv-Symbol, um sie zu sehen.",
     "home.yourLists": "Deine Listen", "home.people": { one: "Nur du", other: "{n} Personen" },
     "home.empty": "Noch keine Listen. Tipp hier, um eine anzulegen.",
     "home.emptyGuest": "Noch keine Listen. Tipp hier, um einer mit Code beizutreten.",
@@ -122,7 +122,7 @@ const DICT = {
     "invite.text": "Komm auf meine Einkaufsliste „{name}“ bei Cartly",
     "invite.copied": "Einladungslink kopiert", "invite.codeCopied": "Listencode kopiert",
     "del.button": "Liste löschen", "del.confirm": "„{name}“ samt allen Einträgen für alle löschen?", "del.done": "„{name}“ gelöscht",
-    "leave.button": "Liste verlassen", "leave.confirm": "„{name}“ verlassen? Mit dem Code kannst du wieder beitreten.",
+    "leave.button": "Liste verlassen", "leave.short": "Verlassen", "leave.confirm": "„{name}“ verlassen? Mit dem Code kannst du wieder beitreten.",
 
     "add.title": "Hinzufügen", "add.label": "Was brauchst du?", "add.ph": "2 Milch, Brot…",
     "item.alreadyShort": "{name} (steht schon drauf)",

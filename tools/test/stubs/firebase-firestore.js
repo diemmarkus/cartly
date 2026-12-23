@@ -28,6 +28,7 @@ export const onSnapshot = (ref, a, b) => { const cb = typeof a === "function" ? 
   subs.add(f); f(); return () => subs.delete(f);
 };
 export const getDoc = async ref => snapDoc(ref.path);
+export const getDocs = async ref => { const pre = ref.path + "/"; const docs = [...store.keys()].filter(k => k.startsWith(pre) && !k.slice(pre.length).includes("/")).map(snapDoc); return { docs, empty: !docs.length }; };
 export const setDoc = async (ref, d) => { store.set(ref.path, d); fire(); await new Promise(r => setTimeout(r, 300)); };
 export const updateDoc = async (ref, d) => {
   const cur = structuredClone(store.get(ref.path));

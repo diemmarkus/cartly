@@ -1,7 +1,7 @@
-import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=83";
-import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=83";
-import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=83";
-import { legalDoc } from "./legal.js?v=83";
+import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=84";
+import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=84";
+import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=84";
+import { legalDoc } from "./legal.js?v=84";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -50,6 +50,7 @@ const setDoc = (r, d, o) => track("save", withFs(() => o ? fs.setDoc(real(r), re
 const updateDoc = (r, d) => track("save", withFs(() => fs.updateDoc(real(r), realData(d))));
 const deleteDoc = r => track("save", withFs(() => fs.deleteDoc(real(r))));
 const getDoc = r => authReady.then(() => fs.getDoc(real(r)));
+const getDocs = r => authReady.then(() => fs.getDocs(real(r)));
 // Listeners wait until the sign-in is known (as before); the returned function also cancels one not started yet.
 function onSnapshot(r, ...a) {
   if (fs && authKnown) return fs.onSnapshot(real(r), ...a);
@@ -321,12 +322,18 @@ async function joinByCode(code) {
   openList(listId);
 }
 async function deleteList(l) {
-  const items = cur.items.slice(), id = l.id; setLastList(null); closeList(); goHome();
-  for (const i of items) await deleteDoc(doc(db, "lists", id, "items", i.id)).catch(() => {});
+  // Also from the archive, where the list isn't open: then its items are fetched first.
+  const id = l.id, open = cur.id === id;
+  const items = open ? cur.items.map(i => i.id) : await getDocs(collection(db, "lists", id, "items")).then(s => s.docs.map(d => d.id)).catch(() => []);
+  if (lastListId() === id) setLastList(null);
+  if (open) { closeList(); goHome(); } else { lists = lists.filter(x => x.id !== id); render(); }
+  for (const i of items) await deleteDoc(doc(db, "lists", id, "items", i)).catch(() => {});
   await deleteDoc(doc(db, "lists", id)); toast(tr("del.done", { name: l.name }));
 }
 async function leaveList(l) {
-  const id = l.id; setLastList(null); closeList(); goHome();
+  const id = l.id;
+  if (lastListId() === id) setLastList(null);
+  if (cur.id === id) { closeList(); goHome(); } else { lists = lists.filter(x => x.id !== id); render(); }
   await updateDoc(doc(db, "lists", id), { memberUids: (l.memberUids || []).filter(u => u !== me.uid), [`members.${me.uid}`]: deleteField() });
 }
 async function renameList(l, name) { name = name.trim(); if (name && name !== l.name) await updateDoc(doc(db, "lists", l.id), { name }); }
@@ -893,8 +900,17 @@ function homeView() {
         h("span", { class: "list-people" }, peopleStack(l), h("span", { class: "muted small", text: tr("home.people", { n: (l.memberUids || []).length }) }))),
       open > 0 ? h("span", { class: "pill", text: String(open) }) : null,
       iconEl("chevron", "chev", 18));
-    const row = h("div", { class: "swipe list-swipe" }, h("div", { class: "swipe-bg left", "aria-hidden": "true", text: tr(inArch ? "arch.restore" : "arch.archive") }), fg);
-    attachSwipe(row, fg, { left: () => setArchived(l, !inArch), right: null });
+    // Your lists: swipe left archives. Archive: swipe right restores, swipe left deletes
+    // (creator, for everyone) or leaves (others), both after asking.
+    const owner = l.createdBy === me.uid;
+    const row = h("div", { class: "swipe list-swipe" + (inArch ? " in-arch" : "") },
+      h("div", { class: "swipe-bg left", "aria-hidden": "true", text: tr(inArch ? (owner ? "delete" : "leave.short") : "arch.archive") }),
+      inArch ? h("div", { class: "swipe-bg right", "aria-hidden": "true", text: tr("arch.restore") }) : null, fg);
+    const drop = () => {
+      if (confirm(tr(owner ? "del.confirm" : "leave.confirm", { name: l.name }))) (owner ? deleteList : leaveList)(l);
+      else render(); // put the row back
+    };
+    attachSwipe(row, fg, inArch ? { left: drop, right: () => setArchived(l, false) } : { left: () => setArchived(l, true), right: null });
     return row;
   });
   const key = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openNewList(); } };

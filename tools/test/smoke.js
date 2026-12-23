@@ -68,10 +68,12 @@ fs.mkdirSync(OUT, { recursive: true });
     await p.click(".tab[data-tab=lists]"); await p.waitForTimeout(600); }
 
   // Archive (per person, like MoneTrip): swipe a list left, it moves behind the archive button; swipe left there brings it back.
-  const swipeLeft = async txt => { const bb = await p.locator(".list-swipe", { hasText: txt }).boundingBox();
-    await p.mouse.move(bb.x + bb.width - 30, bb.y + bb.height / 2); await p.mouse.down();
-    for (let i = 1; i <= 10; i++) await p.mouse.move(bb.x + bb.width - 30 - i * 25, bb.y + bb.height / 2);
+  const swipeList = async (txt, dir) => { const bb = await p.locator(".list-swipe", { hasText: txt }).boundingBox();
+    const x0 = dir < 0 ? bb.x + bb.width - 30 : bb.x + 30;
+    await p.mouse.move(x0, bb.y + bb.height / 2); await p.mouse.down();
+    for (let i = 1; i <= 10; i++) await p.mouse.move(x0 + dir * i * 25, bb.y + bb.height / 2);
     await p.mouse.up(); await p.waitForTimeout(600); };
+  const swipeLeft = txt => swipeList(txt, -1), swipeRight = txt => swipeList(txt, 1);
   ok("no archive button while nothing is archived", !(await p.$(".arch-btn")));
   await swipeLeft("Party Saturday");
   ok("swipe left archives the list for me only", (await p.$$(".list-row")).length === 1 && (await p.evaluate(() => window.__store.get("lists/l2").archivedBy)).join() === "u1" && /1/.test(await p.textContent(".arch-btn b")));
@@ -79,8 +81,25 @@ fs.mkdirSync(OUT, { recursive: true });
   await p.click(".arch-btn"); await p.waitForTimeout(200);
   ok("archive button shows archived lists", (await p.$$(".list-row")).length === 1 && /Party Saturday/.test(await p.textContent(".lists")) && !(await p.$("#newname")));
   await shot("archive");
-  await swipeLeft("Party Saturday");
-  ok("swipe left in the archive restores it, back to your lists", (await p.$$(".list-row")).length === 2 && !(await p.$(".arch-btn")) && (await p.evaluate(() => window.__store.get("lists/l2").archivedBy)).length === 0);
+  await swipeRight("Party Saturday");
+  ok("swipe right in the archive restores it, back to your lists", (await p.$$(".list-row")).length === 2 && !(await p.$(".arch-btn")) && (await p.evaluate(() => window.__store.get("lists/l2").archivedBy)).length === 0);
+
+  // In the archive, swipe left deletes (your own list, for everyone) or leaves (someone else's), after asking.
+  await p.evaluate(() => { const l = window.__store.get("lists/l2");
+    window.__store.set("lists/l3", { ...l, name: "Old trip", code: "OLD111", archivedBy: ["u1"] }); window.__store.set("lists/l3/items/x1", { name: "Zelt", done: false, at: 1 });
+    window.__store.set("lists/l4", { ...l, name: "Annas list", code: "ANN222", createdBy: "u2", memberUids: ["u2", "u1"], archivedBy: ["u1"] }); window.__fire(); });
+  await p.waitForTimeout(300); await p.click(".arch-btn"); await p.waitForTimeout(200);
+  let asked = "", answer = false; const onDlg = d => { asked = d.message(); answer ? d.accept() : d.dismiss(); }; p.on("dialog", onDlg);
+  await swipeLeft("Old trip");
+  ok("archive: swipe left asks before deleting; No keeps it", /Old trip/.test(asked) && (await p.evaluate(() => window.__store.has("lists/l3"))) && /Old trip/.test(await p.textContent(".lists")) && await p.$(".list-swipe.leaving") === null);
+  answer = true; await swipeLeft("Old trip");
+  ok("archive: Yes deletes your list and its items", !(await p.evaluate(() => window.__store.has("lists/l3") || window.__store.has("lists/l3/items/x1"))));
+  asked = ""; await swipeLeft("Annas list");
+  ok("archive: on someone else's list swipe left leaves it", /Annas list/.test(asked) && (await p.evaluate(() => window.__store.get("lists/l4").memberUids.join())) === "u2");
+  p.off("dialog", onDlg);
+  // (The fake Firestore ignores where(), so drop the left list by hand, as the real query would.)
+  await p.evaluate(() => { window.__store.delete("lists/l4"); window.__fire(); }); await p.waitForTimeout(300);
+  ok("back on your lists once the archive is empty", !(await p.$(".arch-btn")) && (await p.$$(".list-row")).length === 2);
 
   await p.click(".list-row >> text=Family"); await p.waitForTimeout(500);
   await shot("list");
