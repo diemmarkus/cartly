@@ -148,6 +148,9 @@ html.sheet-open,html.sheet-open body{overflow:hidden}
 @keyframes fresh{from{background:color-mix(in srgb,var(--accent) 22%,var(--surface))}}
 @keyframes sheet-up{from{transform:translateY(40%);opacity:.4}}
 .qadd{font-size:17px;min-height:50px}
+textarea.qadd{font-family:inherit;line-height:1.4;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px 10px;min-width:0;width:100%;display:block;resize:none;overflow:hidden;white-space:pre}
+textarea.qadd.multi{overflow:auto;white-space:pre-wrap;font-size:16px}
+textarea.qadd:focus-visible{outline:2px solid var(--accent-text);outline-offset:-1px}
 .preview{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 2px}
 .preview:empty{display:none}
 /* Suggestions: one line that scrolls sideways, so the sheet stays short above the keyboard */
@@ -163,8 +166,8 @@ html.sheet-open,html.sheet-open body{overflow:hidden}
 .icon-pick.on{border-color:var(--accent-text);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent-text)}
 
 /* Toast, busy bar, footer, legal */
-.toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-weight:500;z-index:40;display:flex;align-items:center;gap:14px;max-width:calc(100vw - 32px);overflow-wrap:anywhere}
-.toast-act{background:none;border:none;color:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px;padding:4px 6px;min-height:0}
+.toast{position:fixed;width:max-content;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-weight:500;z-index:40;display:flex;align-items:center;gap:14px;max-width:calc(100vw - 32px);overflow-wrap:anywhere}
+.toast-act{white-space:nowrap;flex:none;background:none;border:none;color:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px;padding:4px 6px;min-height:0}
 #busybar{position:fixed;top:0;left:0;right:0;height:3px;z-index:50;overflow:hidden;background:transparent}
 #busybar::before{content:"";position:absolute;top:0;bottom:0;width:40%;background:var(--accent-text);animation:busy 1.1s ease-in-out infinite}
 @keyframes busy{from{left:-40%}to{left:100%}}
@@ -325,7 +328,9 @@ html{scrollbar-gutter:stable}
 .sheet.move h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* several items typed with commas: one compact preview line */
 .many{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:14px}
-.many-item{white-space:nowrap}
+.many-item{overflow-wrap:anywhere;min-width:0}
+.many-groups{max-height:34vh;overflow:auto;overscroll-behavior:contain}
+.many-head{font-weight:700;font-size:14px;margin:10px 0 4px}.many-head:first-child{margin-top:0}
 /* drag an item into another category */
 .swipe.lifted{z-index:20;overflow:visible}
 .swipe.lifted .item-fg{transition:none;z-index:20;border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,.22);background:var(--surface);opacity:.97}
