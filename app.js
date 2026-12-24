@@ -1,7 +1,7 @@
-import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=87";
-import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, relearn, DEFAULT_ICON, parseQuick, parseList, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=87";
-import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=87";
-import { legalDoc } from "./legal.js?v=87";
+import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=88";
+import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, relearn, DEFAULT_ICON, parseQuick, parseList, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=88";
+import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=88";
+import { legalDoc } from "./legal.js?v=88";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -529,13 +529,14 @@ async function addItem(text, pickedIcon, pickedCat) {
 // A pasted list (parseList entries): everything goes in at once, with one Undo. A heading is the category
 // of the items below it, for this list only (not remembered on the phone, so "Toothpaste" from a packing
 // list doesn't land under "Hand luggage" on the grocery list). The same item may stand under two headings.
-async function addMany(entries) {
+// Also used when an edit splits an item: extra = fields the new items share, undo = put the old item back.
+async function addMany(entries, { extra = {}, undo } = {}) {
   const l = cur.list, now = Date.now(), added = [];
   for (const { text, cat: head } of entries) {
     const { name, qty, link: typedLink, fromLink } = parseEntry(text); if (!name) continue;
     const k = itemKey(name), r = recentFor(name), cat = catFromInput(head);
     if ([...openItems(), ...added].some(i => itemKey(i.name) === k && (!cat || i.cat === cat))) continue;
-    const item = { id: rid(16), name: name.charAt(0).toLocaleUpperCase(locale()) + name.slice(1), qty, cat: cat || catFor(name, r), icon: iconFor(name, r), done: false, at: now + added.length, by: me.uid };
+    const item = { id: rid(16), name: name.charAt(0).toLocaleUpperCase(locale()) + name.slice(1), qty, cat: cat || catFor(name, r), icon: iconFor(name, r), done: false, by: me.uid, ...extra, at: (extra.at || now) + added.length };
     if (cat) item.catSet = true;
     const link = typedLink || safeLink(r?.link); if (link) item.link = link;
     if (link && link === safeLink(r?.link) && safeLink(r?.img)) item.img = r.img;
@@ -546,7 +547,7 @@ async function addMany(entries) {
   cur.items = [...cur.items, ...added]; render(); // show at once; the snapshot confirms
   toast(tr("paste.added", { n: added.length }), added.length ? { label: tr("undo"), run: () => {
     if (cur.id === l.id) { cur.items = cur.items.filter(i => !added.some(x => x.id === i.id)); render(); }
-    added.forEach(i => deleteDoc(ref(i)));
+    added.forEach(i => deleteDoc(ref(i))); undo?.();
   } } : null);
   if (!added.length) return;
   const upd = { ...rememberUpd(added), touchedAt: now };
@@ -612,18 +613,30 @@ async function clearCart() {
   toast(tr("cart.cleared", { n: gone.length }), { label: tr("undo"), run: () => gone.forEach(({ id, ...d }) => setDoc(doc(db, "lists", lid, "items", id), d)) });
 }
 async function saveEdit(i, f) {
-  const name = f.ename.value.trim(); if (!name) return;
-  const item = { name, qty: f.eqty.value.trim(), cat: catFromInput(f.ecat.value) || i.cat || "other", icon: f.dataset.icon || i.icon, link: safeLink(f.elink.value), label: f.elabel.value.trim().replace(/\s+/g, " ").slice(0, 20) };
+  // "Hat; gloves" splits: this item becomes the first part, the others are added next to it.
+  const parts = f.ename.value.split(";").map(s => s.trim()).filter(Boolean); if (!parts.length) return;
+  const split = parts.length > 1, first = split ? parseQuick(parts[0]) : { name: parts[0], qty: "" }, name = first.name;
+  const item = { name, qty: f.eqty.value.trim() || first.qty, cat: catFromInput(f.ecat.value) || i.cat || "other", icon: f.dataset.icon || i.icon, link: safeLink(f.elink.value), label: f.elabel.value.trim().replace(/\s+/g, " ").slice(0, 20) };
   // The photo goes with the link (a new link fetches a new one); an emoji picked by hand replaces it.
   const linkChanged = item.link !== (i.link || ""), pickedIcon = !!ui.editIcon;
   item.img = linkChanged || pickedIcon ? "" : (i.img || "");
   const refetch = item.link && linkChanged && !pickedIcon;
   if (item.cat !== i.cat) { rememberMyCat(name, item.cat); item.catSet = true; }
   if (item.icon !== i.icon) rememberMyIcon(name, item.icon);
+  // A category picked by hand goes for all parts; otherwise each part gets its own, and its own emoji.
+  const keepCat = i.catSet || item.catSet;
+  if (split && !keepCat) item.cat = catFor(name, recentFor(name));
+  if (split && !pickedIcon && i.icon === guess(i.name).icon) item.icon = iconFor(name, recentFor(name));
   cur.items = cur.items.map(x => x.id === i.id ? { ...x, ...item } : x);
   ui.edit = null; ui.editIcon = null; ui.editPicker = null; render();
+  if (split) {
+    const { id, ...before } = i, lid = cur.id;
+    addMany(parts.slice(1).map(text => ({ text, cat: keepCat ? item.cat : "" })), {
+      extra: { at: (i.at || Date.now()) + 1, ...(item.label ? { label: item.label } : {}), ...(i.done ? { done: true, doneAt: i.doneAt || Date.now(), doneBy: i.doneBy || me.uid } : {}) },
+      undo: () => setDoc(doc(db, "lists", lid, "items", id), before) });
+  }
   await updateDoc(doc(db, "lists", cur.id, "items", i.id), item);
-  await updateDoc(doc(db, "lists", cur.id), { ...rememberUpd(item, false), ...(item.icon !== i.icon ? iconUpd(cur.list, name, item.icon) : {}) }).catch(() => {});
+  await updateDoc(doc(db, "lists", cur.id), { ...rememberUpd(item, false), ...(item.icon !== i.icon && !(split && !pickedIcon) ? iconUpd(cur.list, name, item.icon) : {}) }).catch(() => {});
   if (refetch) enrichFromLink(cur.id, i.id, name, item.link, false);
 }
 
