@@ -285,8 +285,8 @@ export function relearn(i) {
   const g = guess(i.name); return g.icon === DEFAULT_ICON ? i : { ...i, ...g };
 }
 
-// "2 milk", "milk 2", "500g Mehl", "3x Äpfel", "Eier x10" → { name, qty }.
-const QTY = String.raw`(\d+(?:[.,]\d+)?\s*(?:x|×|g|kg|dag|l|ml|cl|stk|stück|pcs|pc|pack|pkg|packs?|dose|dosen|bund|becher|flaschen?|bottles?)?|x\s*\d+|×\s*\d+|½|¼)`;
+// "2 milk", "milk 2", "2–3 lemons", "500g Mehl", "3x Äpfel", "Eier x10" → { name, qty }.
+const QTY = String.raw`(\d+(?:[.,]\d+)?(?:\s*[–-]\s*\d+(?:[.,]\d+)?)?\s*(?:x|×|g|kg|dag|l|ml|cl|stk|stück|pcs|pc|pack|pkg|packs?|dose|dosen|bund|becher|flaschen?|bottles?)?|x\s*\d+|×\s*\d+|½|¼)`;
 const LEAD = new RegExp(`^${QTY}\\s+(.+)$`, "i"), TRAIL = new RegExp(`^(.+?)\\s+${QTY}$`, "i");
 export function parseQuick(input) {
   const s = String(input || "").trim().replace(/\s+/g, " ");
@@ -295,6 +295,42 @@ export function parseQuick(input) {
   return { name: s, qty: "" };
 }
 const tidyQty = q => q.replace(/\s+/g, "").replace(/^[x×](\d)/i, "$1").replace(/(\d)[x×]$/i, "$1").replace(/(\d)(stk|stück|pcs|pc)$/i, "$1");
+
+// Text from the add sheet → [{ text, cat }]. One line ("milk, bread, 2 eggs") splits at commas and semicolons,
+// but not between digits ("1,5 kg"), in brackets or inside a link. A pasted list has one item per line:
+// bullets, numbers and checkboxes go, and a heading becomes the category (cat) of the lines below it.
+const BULLET = /^\s*(?:[-*+•◦‣▪▫●○·–—]\s+(?:\[[ xX]?\]\s*)?|[•◦‣▪●]|\[[ xX]?\]\s*|[☐☑☒✓✔]\s*|\d{1,2}[.)]\s+)/;
+// A part starting like this only makes sense with what's before it ("Passport, and check it's valid").
+const TAIL = /^(and|or|but|if|when|in case|including|incl|e\.?g|for|with|without|not|plus|as|und|oder|aber|falls|wenn|inkl|inklusive|z\. ?B|für|mit|ohne|nicht|sowie|bzw|am besten)(?![\p{L}\p{N}])/iu;
+const plain = s => s.replace(/\*\*|__/g, "").trim();
+function splitCommas(line) {
+  const kept = [], keep = m => { kept.push(m); return `\u0000${kept.length - 1}\u0000`; };
+  const t = line.replace(/https?:\/\/\S*[^\s,;]/gi, keep).replace(/\([^()]*\)/g, keep);
+  const back = x => { while (/\u0000\d+\u0000/.test(x)) x = x.replace(/\u0000(\d+)\u0000/g, (_, n) => kept[n]); return x.trim(); };
+  return t.split(/;|(?<!\d),|,(?!\d)/).map(back).filter(Boolean);
+}
+// Within a pasted list, a line is several items only if it reads like an enumeration ("hat, gloves, scarf"):
+// short parts, no half sentences, and not one amount with a remark ("2 onions, chopped").
+function splitLine(line) {
+  const parts = splitCommas(line), amount = s => /^[\d½¼]/.test(s);
+  const list = parts.every(p => !TAIL.test(p) && (splitLink(p).link || (p.replace(/\([^()]*\)/g, "").trim().split(/\s+/).length <= 4 && !/:\s/.test(p))))
+    && (!amount(parts[0]) || parts.every(amount));
+  return list ? parts : [line];
+}
+export function parseList(input) {
+  const lines = String(input || "").split(/\r\n?|\n|\u2028/).map(s => s.trim()).filter(Boolean);
+  if (lines.length < 2) return lines.flatMap(l => splitCommas(l.replace(/^[•◦‣▪●☐☑☒]\s*/, ""))).map(text => ({ text, cat: "" }));
+  const out = []; let cat = "";
+  lines.forEach((line, n) => {
+    const bullet = BULLET.test(line), next = lines[n + 1];
+    const head = /^#{1,6}\s+\S/.test(line) || (!bullet && next && !/^#{1,6}\s/.test(next) && (/:(\*\*|__)?$/.test(line) || BULLET.test(next)));
+    if (head) { // "## Bathroom bag (until Friday):" → "Bathroom bag"
+      const name = plain(line.replace(/^#+\s*/, "")).replace(/:$/, "").trim();
+      cat = name.replace(/\s*\([^()]*\)$/, "") || name;
+    } else { const text = plain(line.replace(BULLET, "")); if (text) out.push(...splitLine(text).map(text => ({ text, cat }))); }
+  });
+  return out;
+}
 
 // Key for remembering items across the list ("Milch", " milch " → "milch").
 export const itemKey = s => norm(s);

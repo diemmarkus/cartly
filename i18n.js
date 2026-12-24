@@ -56,6 +56,7 @@ const DICT = {
 
     "add.title": "Add", "add.label": "What do you need?", "add.ph": "2 milk, bread…",
     "item.alreadyShort": "{name} (already on the list)",
+    "paste.added": { one: "1 item added", other: "{n} items added" },
     "item.deleted": "{name} removed", "item.openLink": "Open link ({host})",
     "move.title": "Move {name} to", "move.new": "Or a new category", "move.ok": "Move", "qty.less": "One less", "qty.more": "One more", "edit.title": "Edit item", "item.share": "Share item", "item.tick": "Tick off", "item.untick": "Put back on the list", "item.copied": "Item copied", "edit.name": "Item", "edit.qty": "Amount", "edit.link": "Link (optional)", "edit.namePh": "What do you need?", "edit.qtyPh": "Amount", "edit.linkPh": "Link to the product (optional)", "edit.label": "Label", "edit.labelPh": "Label", "edit.aisle": "Category", "cat.typePh": "Pick or type a category", "cat.change": "Change category", "edit.icon": "Emoji", "icon.change": "Change emoji", "icon.typeOwn": "Or type any emoji ⌨️",
     "cart.title": { one: "In the cart · 1", other: "In the cart · {n}" }, "cart.clear": "Clear",
@@ -126,6 +127,7 @@ const DICT = {
 
     "add.title": "Hinzufügen", "add.label": "Was brauchst du?", "add.ph": "2 Milch, Brot…",
     "item.alreadyShort": "{name} (steht schon drauf)",
+    "paste.added": { one: "1 Eintrag hinzugefügt", other: "{n} Einträge hinzugefügt" },
     "item.deleted": "{name} entfernt", "item.openLink": "Link öffnen ({host})",
     "move.title": "{name} verschieben nach", "move.new": "Oder eine neue Kategorie", "move.ok": "Verschieben", "qty.less": "Eins weniger", "qty.more": "Eins mehr", "edit.title": "Bearbeiten", "item.share": "Eintrag teilen", "item.tick": "Abhaken", "item.untick": "Zurück auf die Liste", "item.copied": "Eintrag kopiert", "edit.name": "Artikel", "edit.qty": "Menge", "edit.link": "Link (optional)", "edit.namePh": "Was brauchst du?", "edit.qtyPh": "Menge", "edit.linkPh": "Link zum Produkt (optional)", "edit.label": "Label", "edit.labelPh": "Label", "edit.aisle": "Kategorie", "cat.typePh": "Kategorie wählen oder eintippen", "cat.change": "Kategorie ändern", "edit.icon": "Emoji", "icon.change": "Emoji ändern", "icon.typeOwn": "Oder ein beliebiges Emoji tippen ⌨️",
     "cart.title": { one: "Im Wagerl · 1", other: "Im Wagerl · {n}" }, "cart.clear": "Leeren",

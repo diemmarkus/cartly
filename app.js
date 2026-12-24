@@ -1,7 +1,7 @@
-import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=86";
-import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, relearn, DEFAULT_ICON, parseQuick, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=86";
-import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=86";
-import { legalDoc } from "./legal.js?v=86";
+import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=87";
+import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, relearn, DEFAULT_ICON, parseQuick, parseList, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=87";
+import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=87";
+import { legalDoc } from "./legal.js?v=87";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -347,25 +347,19 @@ const onList = key => cur.items.find(i => !i.done && itemKey(i.name) === key);
 // Firestore field paths can't hold some characters, so the key used under "recents" swaps them for spaces.
 const recKey = name => itemKey(name).replace(/[.~*/\[\]`]/g, " ");
 function recentFor(name) { return cur.list?.recents?.[recKey(name)] || null; }
-function rememberUpd(item, bump = true) {
-  const k = recKey(item.name), r = cur.list?.recents?.[k] || { n: 0 };
-  const upd = { [`recents.${k}`]: { name: item.name, cat: item.cat, icon: item.icon, ...(item.link ? { link: item.link } : {}), ...(item.link && item.img ? { img: item.img } : {}), n: (r.n || 0) + (bump ? 1 : 0), last: Date.now() } };
-  // Keep the list document small: forget the least used items beyond RECENTS_MAX.
-  const all = Object.entries(cur.list?.recents || {});
-  if (all.length >= RECENTS_MAX) {
-    const drop = all.filter(([key]) => key !== k).sort((a, b) => (a[1].n - b[1].n) || (a[1].last - b[1].last)).slice(0, all.length - RECENTS_MAX + 1);
-    for (const [key] of drop) upd[`recents.${key}`] = deleteField();
+function rememberUpd(items, bump = true) {
+  items = [].concat(items);
+  const recents = cur.list?.recents || {}, upd = {}, keys = new Set();
+  for (const item of items) {
+    const k = recKey(item.name), r = recents[k] || { n: 0 }; keys.add(k);
+    upd[`recents.${k}`] = { name: item.name, cat: item.cat, icon: item.icon, ...(item.link ? { link: item.link } : {}), ...(item.link && item.img ? { img: item.img } : {}), n: (r.n || 0) + (bump ? 1 : 0), last: Date.now() };
   }
+  // Keep the list document small: forget the least used items beyond RECENTS_MAX.
+  const old = Object.entries(recents).filter(([key]) => !keys.has(key)), over = old.length + keys.size - RECENTS_MAX;
+  if (over > 0) for (const [key] of old.sort((a, b) => (a[1].n - b[1].n) || (a[1].last - b[1].last)).slice(0, over)) upd[`recents.${key}`] = deleteField();
   return upd;
 }
 // Parse what was typed in the add sheet: "{qty} {name} {link}" in any order; a link alone names itself.
-// "milk, bread, 2 eggs" → three entries. Commas, semicolons and new lines split; a comma between
-// digits ("1,5 kg") doesn't, nor anything inside a link.
-function splitEntries(text) {
-  const links = [];
-  const t = String(text || "").replace(/https?:\/\/\S*[^\s,;]/gi, m => { links.push(m); return `\u0000${links.length - 1}\u0000`; });
-  return t.split(/\n|;|(?<!\d),|,(?!\d)/).map(x => x.replace(/\u0000(\d+)\u0000/g, (_, n) => links[n]).trim()).filter(Boolean);
-}
 function parseEntry(text) {
   const { text: rest, link } = splitLink(text);
   const { name, qty } = parseQuick(rest || (link ? nameFromLink(link) : ""));
@@ -531,6 +525,32 @@ async function addItem(text, pickedIcon, pickedCat) {
   if (item.link && (fromLink || (!item.img && !pickedIcon))) enrichFromLink(l.id, id, item.name, item.link, fromLink); // real page title and photo, when they arrive
   await setDoc(doc(db, "lists", l.id, "items", id), item);
   await updateDoc(doc(db, "lists", l.id), { ...rememberUpd(item), ...(pickedIcon ? iconUpd(l, item.name, pickedIcon) : {}), touchedAt: Date.now() }).catch(() => {});
+}
+// A pasted list (parseList entries): everything goes in at once, with one Undo. A heading is the category
+// of the items below it, for this list only (not remembered on the phone, so "Toothpaste" from a packing
+// list doesn't land under "Hand luggage" on the grocery list). The same item may stand under two headings.
+async function addMany(entries) {
+  const l = cur.list, now = Date.now(), added = [];
+  for (const { text, cat: head } of entries) {
+    const { name, qty, link: typedLink, fromLink } = parseEntry(text); if (!name) continue;
+    const k = itemKey(name), r = recentFor(name), cat = catFromInput(head);
+    if ([...openItems(), ...added].some(i => itemKey(i.name) === k && (!cat || i.cat === cat))) continue;
+    const item = { id: rid(16), name: name.charAt(0).toLocaleUpperCase(locale()) + name.slice(1), qty, cat: cat || catFor(name, r), icon: iconFor(name, r), done: false, at: now + added.length, by: me.uid };
+    if (cat) item.catSet = true;
+    const link = typedLink || safeLink(r?.link); if (link) item.link = link;
+    if (link && link === safeLink(r?.link) && safeLink(r?.img)) item.img = r.img;
+    added.push(item);
+    if (link && (fromLink || !item.img)) enrichFromLink(l.id, item.id, item.name, link, fromLink);
+  }
+  const ref = i => doc(db, "lists", l.id, "items", i.id);
+  cur.items = [...cur.items, ...added]; render(); // show at once; the snapshot confirms
+  toast(tr("paste.added", { n: added.length }), added.length ? { label: tr("undo"), run: () => {
+    if (cur.id === l.id) { cur.items = cur.items.filter(i => !added.some(x => x.id === i.id)); render(); }
+    added.forEach(i => deleteDoc(ref(i)));
+  } } : null);
+  if (!added.length) return;
+  const upd = { ...rememberUpd(added), touchedAt: now };
+  await Promise.all([...added.map(({ id, ...d }) => setDoc(ref({ id }), d)), updateDoc(doc(db, "lists", l.id), upd).catch(() => {})]);
 }
 // A ticked item stays where it is for a moment (shown ticked), then moves to the cart, so rows
 // don't jump under your finger while you tick several in a row. Same the other way round.
@@ -1022,6 +1042,8 @@ function addSheet(l) {
   // Suggestions: items the list has bought before and that aren't on it now, most frequent first;
   // while typing, the ones whose name contains what was typed.
   input._sync = () => {
+    // One line high while typing; a pasted list shows a few of its lines so it can still be edited.
+    input.rows = Math.min(5, input.value.split("\n").length); input.classList.toggle("multi", input.rows > 1);
     $(".sheet.add .add-go")?.toggleAttribute("disabled", !input.value.trim()); // gray until something is typed
     const q = recKey(parseEntry(input.value).name);
     const have = new Set(openItems().map(i => recKey(i.name)));
@@ -1033,10 +1055,12 @@ function addSheet(l) {
         h("span", { "aria-hidden": "true", text: r.icon || "🛒" }), " ", r.name)));
     // Live preview of what Enter will add: emoji, name, amount.
     const pv = $("#addpreview");
-    const many = splitEntries(input.value);
-    if (pv && many.length > 1) { // several items: a compact line of what will be added
-      pv.replaceChildren(h("span", { class: "grow many" }, ...many.map(t => parseEntry(t)).filter(m => m.name).map(m => h("span", { class: "many-item" },
-        h("span", { "aria-hidden": "true", text: iconFor(m.name, recentFor(m.name)) + " " }), m.qty ? m.qty + " " : "", m.name))));
+    const many = parseList(input.value).map(x => ({ ...parseEntry(x.text), cat: catFromInput(x.cat) })).filter(m => m.name);
+    if (pv && (many.length > 1 || many[0]?.cat)) { // several items: a compact line of what will be added, per heading
+      const groups = []; for (const m of many) { if (groups.at(-1)?.cat !== m.cat) groups.push({ cat: m.cat, items: [] }); groups.at(-1).items.push(m); }
+      pv.replaceChildren(h("div", { class: "grow many-groups" }, ...groups.flatMap(g => [g.cat ? h("div", { class: "many-head", text: catLabel(g.cat) }) : null,
+        h("div", { class: "many" }, ...g.items.map(m => h("span", { class: "many-item" },
+          h("span", { "aria-hidden": "true", text: iconFor(m.name, recentFor(m.name)) + " " }), m.qty ? m.qty + " " : "", m.name)))]).filter(Boolean)));
     } else if (pv) { const m = parseEntry(input.value); const r = recentFor(m.name), g = guess(m.name);
       const ico = ui.addIcon || iconFor(m.name, r);
       pv.replaceChildren(...(m.name ? [h("button", { type: "button", class: "item-ico ico-btn" + (ui.addPicker ? " on" : ""), "aria-label": tr("icon.change"), title: tr("icon.change"), "aria-expanded": String(!!ui.addPicker),
@@ -1046,8 +1070,9 @@ function addSheet(l) {
           onclick: () => { ui.addCatOpen = !ui.addCatOpen; render(); if (ui.addCatOpen) setTimeout(() => $("#acat")?.focus(), 0); } }, catLabel(ui.addCat || catFor(m.name, r)))] : []).filter(Boolean)); }
   };
   const close = () => { ui.adding = false; ui.justAdded = []; ui.addIcon = null; ui.addPicker = false; ui.addCat = null; ui.addCatOpen = false; render(); };
-  const form = h("form", { class: "panel sheet add", "aria-label": tr("add.title"), onsubmit: e => { e.preventDefault(); const v = input.value.trim(); if (!v) return; const ic = ui.addIcon, ct = ui.addCat; input.value = ""; ui.addIcon = null; ui.addPicker = false; ui.addCat = null; ui.addCatOpen = false; const parts = splitEntries(v);
-      if (parts.length > 1) (async () => { for (const t of parts) await addItem(t); })(); else addItem(v, ic, ct);
+  const form = h("form", { class: "panel sheet add", "aria-label": tr("add.title"), onsubmit: e => { e.preventDefault(); const v = input.value.trim(); if (!v) return; const ic = ui.addIcon, ct = ui.addCat; input.value = ""; ui.addIcon = null; ui.addPicker = false; ui.addCat = null; ui.addCatOpen = false; const parts = parseList(v);
+      if (v.includes("\n") && (parts.length > 1 || parts[0]?.cat)) { close(); addMany(parts); return; } // a pasted list: show the result
+      if (parts.length > 1) (async () => { for (const x of parts) await addItem(x.text); })(); else addItem(parts[0]?.text || v, ic, ct);
       input._sync(); input.focus(); } },
     // One row on top: text field · Add (no title, the button says it; no ✕). The field stays a direct child
     // of the form (see syncAddSheet); the CSS grid puts the three on one line.
@@ -1070,8 +1095,13 @@ function addSheet(l) {
 let addInput = null;
 function qaddInput() {
   if (!addInput) {
-    const el = addInput = h("input", { id: "qadd", class: "qadd", maxlength: 600, placeholder: tr("add.ph"), autocomplete: "off", autocapitalize: "sentences", enterkeyhint: "send", "aria-label": tr("add.label") });
+    const el = addInput = h("textarea", { id: "qadd", class: "qadd", rows: 1, maxlength: 10000, placeholder: tr("add.ph"), autocomplete: "off", autocapitalize: "sentences", enterkeyhint: "send", "aria-label": tr("add.label") });
     el.addEventListener("input", () => el._sync?.());
+    // A textarea only because an <input> drops the line breaks of a pasted list. Enter still adds.
+    el.addEventListener("beforeinput", e => {
+      if (!/^insert(LineBreak|Paragraph)$/.test(e.inputType) && !(e.inputType === "insertText" && e.data === "\n")) return;
+      e.preventDefault(); el.form?.requestSubmit();
+    });
   }
   return addInput;
 }
@@ -1128,7 +1158,7 @@ function editSheet(i) {
       h("button", { type: "button", class: "ico-btn edit-ico" + (ui.editPicker === "icon" ? " on" : ""), "aria-label": tr("icon.change"), title: tr("icon.change"),
         "aria-expanded": String(ui.editPicker === "icon"), onclick: () => toggle("icon") },
         i.img && !ui.editIcon ? itemPic(i, "edit-pic") : (f.dataset.icon || iconFor(i.name, recentFor(i.name)))),
-      h("input", { id: "ename", name: "ename", class: "grow", value: i.name, required: true, maxlength: 60, placeholder: tr("edit.namePh"), "aria-label": tr("edit.name") }),
+      h("input", { id: "ename", name: "ename", class: "grow", value: i.name, required: true, maxlength: 120, placeholder: tr("edit.namePh"), "aria-label": tr("edit.name") }),
       h("input", { id: "eqty", name: "eqty", class: "eqty", value: i.qty || "", maxlength: 16, placeholder: tr("edit.qtyPh"), "aria-label": tr("edit.qty") })),
     ...(ui.editPicker === "icon" ? [picker] : []),
     h("input", { id: "elink", name: "elink", type: "url", inputmode: "url", value: i.link || "", placeholder: tr("edit.linkPh"), "aria-label": tr("edit.link"), maxlength: 500, autocomplete: "off" }),

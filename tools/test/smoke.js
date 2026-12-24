@@ -171,6 +171,23 @@ fs.mkdirSync(OUT, { recursive: true });
     await p.press("#qadd", "Enter"); await p.waitForTimeout(1200);
     const got = await p.evaluate(() => [...window.__store].filter(([k]) => k.startsWith("lists/l1/items/")).map(([, v]) => v));
     ok("comma list adds three items", ["Bananen", "Mehl", "Senf"].every(n => got.some(v => v.name === n)) && got.find(v => v.name === "Mehl").qty === "1,5kg");
+    // A pasted list: headings become categories, one item per line, enumerations split, remarks stay whole
+    { const LIST = "Beach bag\n\n• Towel, sun cream, water bottle\n• Snacks, and check the best-before date\n• Tent pegs (steel, not plastic)\n\nCabin box (from 3 May)\n\n• 2–3 candles\n• 2 onions, chopped\n• Towel\n";
+      const before = await p.evaluate(() => [...window.__store.keys()].filter(k => k.startsWith("lists/l1/items/")));
+      await p.evaluate(t => { const el = document.getElementById("qadd"); el.focus(); const d = new DataTransfer(); d.setData("text/plain", t); el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: d, bubbles: true })); document.execCommand("insertText", false, t); }, LIST);
+      await p.waitForTimeout(150);
+      ok("pasted list: preview grouped by heading", (await p.$$eval(".many-head", es => es.map(e => e.textContent).join())) === "Beach bag,Cabin box");
+      await shot("paste-preview");
+      await p.click(".sheet.add .add-go"); await p.waitForTimeout(600);
+      const neu = () => p.evaluate(b => [...window.__store].filter(([k]) => k.startsWith("lists/l1/items/") && !b.includes(k)).map(([, v]) => [v.cat, v.qty, v.name].join("|")).sort(), before);
+      const want = ["Beach bag||Snacks, and check the best-before date", "Beach bag||Sun cream", "Beach bag||Tent pegs (steel, not plastic)", "Beach bag||Towel", "Beach bag||Water bottle", "Cabin box|2–3|Candles", "Cabin box|2|Onions, chopped", "Cabin box||Towel"].sort();
+      const now = await neu(); if (now.join() !== want.join()) console.log(now);
+      ok("pasted list: headings are categories, lines are items, sheet closes", now.join() === want.join() && !(await p.$(".sheet.add")));
+      await shot("paste-list");
+      await p.click(".toast-act"); await p.waitForTimeout(400);
+      ok("pasted list: Undo takes it all back", (await neu()).length === 0);
+      ok("a heading isn't remembered for other lists", !(await p.evaluate(() => localStorage.getItem("ct-cats") || "")).includes("Beach bag"));
+      await p.click(".tab--add"); await p.waitForTimeout(300); }
     // Keyboard stays up: the field is never rebuilt and keeps focus (Enter and the Add button);
     // the list behind scrolls so the new item sits above the sheet. A short viewport stands in for the open keyboard.
     await p.setViewportSize({ width: 390, height: 520 }); await p.waitForTimeout(100);
