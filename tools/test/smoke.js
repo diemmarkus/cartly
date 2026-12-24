@@ -188,6 +188,27 @@ fs.mkdirSync(OUT, { recursive: true });
       ok("pasted list: Undo takes it all back", (await neu()).length === 0);
       ok("a heading isn't remembered for other lists", !(await p.evaluate(() => localStorage.getItem("ct-cats") || "")).includes("Beach bag"));
       await p.click(".tab--add"); await p.waitForTimeout(300); }
+    // ";" in the edit sheet's name splits the item; a hand-picked category and the label go to every part
+    { await p.keyboard.press("Escape"); await p.waitForTimeout(200);
+      const items = () => p.evaluate(() => [...window.__store].filter(([k]) => /items\/(sp|[^/]{16}$)/.test(k)).map(([k, v]) => [k.split("/").pop() === "sp1" ? "sp1" : "", v.cat, v.qty || "", v.label || "", v.name].join("|")));
+      const split = async (extra, name) => {
+        await p.evaluate(x => { window.__store.set("lists/l1/items/sp1", { name: "Hat gloves", qty: "", icon: "🧤", cat: "clothing", done: false, at: 1, by: "u1", ...x }); window.__fire(); }, extra); await p.waitForTimeout(200);
+        await p.click('.swipe[data-id="sp1"] .item-fg'); await p.waitForTimeout(200);
+        await p.fill("#ename", name); await p.click(".sheet.edit button[type=submit]"); await p.waitForTimeout(400); };
+      const before = await items();
+      await split({ cat: "Snow bag", catSet: true, label: "Ben" }, "Hat; 2 scarves;");
+      let now = (await items()).filter(x => !before.includes(x)).sort().join();
+      if (now !== "sp1|Snow bag||Ben|Hat,|Snow bag|2|Ben|Scarves".split(",").sort().join()) console.log(now);
+      ok("edit: ; splits, category and label kept", now === "sp1|Snow bag||Ben|Hat,|Snow bag|2|Ben|Scarves".split(",").sort().join());
+      await shot("edit-split");
+      await p.click(".toast-act"); await p.waitForTimeout(300);
+      ok("edit split: Undo puts the item back", (await items()).filter(x => !before.includes(x)).join() === "sp1|Snow bag||Ben|Hat gloves");
+      await split({}, "Käse; Birnen"); now = (await items()).filter(x => !before.includes(x)).sort().join();
+      if (now !== "sp1|dairy|||Käse,|produce|||Birnen".split(",").sort().join()) console.log(now);
+      ok("edit split: parts get their own aisle", now === "sp1|dairy|||Käse,|produce|||Birnen".split(",").sort().join());
+      await p.click(".toast-act"); await p.waitForTimeout(300);
+      await p.evaluate(() => { window.__store.delete("lists/l1/items/sp1"); window.__fire(); }); await p.waitForTimeout(200);
+      await p.click(".tab--add"); await p.waitForTimeout(300); }
     // Keyboard stays up: the field is never rebuilt and keeps focus (Enter and the Add button);
     // the list behind scrolls so the new item sits above the sheet. A short viewport stands in for the open keyboard.
     await p.setViewportSize({ width: 390, height: 520 }); await p.waitForTimeout(100);
