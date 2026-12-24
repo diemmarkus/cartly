@@ -174,10 +174,10 @@ export function setLang(l) {
 export const locale = () => LOCALES[lang];
 
 // A typed aisle name back to its key, in either language ("Obst & Gemüse" or "fruit & veg" → "produce").
+let catKeys = null; // category name in either language → its key
 export function catKeyFor(label) {
-  const n = String(label || "").trim().toLocaleLowerCase();
-  for (const d of Object.values(DICT)) for (const [k, v] of Object.entries(d)) if (k.startsWith("cat.") && String(v).toLocaleLowerCase() === n) return k.slice(4);
-  return null;
+  if (!catKeys) { catKeys = new Map(); for (const d of Object.values(DICT)) for (const [k, v] of Object.entries(d)) { const n = String(v).toLocaleLowerCase(); if (k.startsWith("cat.") && !catKeys.has(n)) catKeys.set(n, k.slice(4)); } }
+  return catKeys.get(String(label || "").trim().toLocaleLowerCase()) || null;
 }
 
 export function t(key, vars = {}) {

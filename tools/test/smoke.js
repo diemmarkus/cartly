@@ -159,6 +159,29 @@ fs.mkdirSync(OUT, { recursive: true });
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await p.waitForTimeout(400);
     const tom = await p.evaluate(() => window.__store.get("lists/l1/items/i2"));
     ok("touch drag: no page scroll, drop lands", lit && Math.abs(sy1 - sy0) < 40 && tom.cat === "dairy" && !tom.done);
+    // A live update redraws the list while a finger rests on a row: its long press must not start a drag that never ends
+    { const first = async () => { const e = await p.$(".items .item-fg"); await e.evaluate(x => x.scrollIntoView({ block: "center" })); await p.waitForTimeout(200); return e.boundingBox(); };
+      const r = await first(), at = [{ x: r.x + 60, y: r.y + r.height / 2 }];
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at }); await p.waitForTimeout(200);
+      await p.evaluate(() => window.__fire()); await p.waitForTimeout(600);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await p.waitForTimeout(200);
+      await p.evaluate(() => { window.__store.set("lists/l1/items/live", { name: "Live", qty: "", cat: "other", icon: "🛒", done: false, at: 9, by: "u2" }); window.__fire(); }); await p.waitForTimeout(400);
+      ok("redraw during a long press doesn't freeze the list", await p.$('.swipe[data-id="live"]') !== null && await p.$(".drop-here") === null);
+      ok("…and opens nothing", await p.$(".sheet") === null);
+      // An interrupted drag (finger-up never arrives) ends when the app goes to the background
+      const q = await first();
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: q.x + 60, y: q.y + q.height / 2 }] }); await p.waitForTimeout(650);
+      const lifted = await p.$(".swipe.lifted") !== null; await p.evaluate(() => dispatchEvent(new Event("blur"))); await p.waitForTimeout(100);
+      ok("an interrupted drag lets go", lifted && await p.$(".swipe.lifted") === null && await p.$(".drop-here") === null);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      // A second finger on another row must not leave a drag behind
+      const pt = { x: q.x + 60, y: q.y + q.height / 2, id: 0 };
+      await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 2 });
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [pt] }); await p.waitForTimeout(100);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [pt, { ...pt, y: pt.y + 140, id: 1 }] }); await p.waitForTimeout(700);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await p.waitForTimeout(200);
+      ok("two fingers: no drag left behind", await p.$(".swipe.lifted") === null && await p.$(".drop-here") === null);
+      await p.evaluate(() => { window.__store.delete("lists/l1/items/live"); window.__fire(); }); await p.waitForTimeout(300); }
     await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: false });
 
     const l1 = await p.evaluate(() => window.__store.get("lists/l1"));
