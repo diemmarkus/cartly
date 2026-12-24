@@ -1,7 +1,7 @@
-import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=88";
-import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, relearn, DEFAULT_ICON, parseQuick, parseList, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=88";
-import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=88";
-import { legalDoc } from "./legal.js?v=88";
+import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=90";
+import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, relearn, DEFAULT_ICON, parseQuick, parseList, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=90";
+import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=90";
+import { legalDoc } from "./legal.js?v=90";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -285,17 +285,25 @@ function openList(id, anim = true) {
   listenList();
   render();
 }
+// Redraw for live updates: the first one at once, a burst (an imported list is confirmed item by item)
+// at most every 150 ms, so it doesn't keep the phone busy.
+let liveT = 0, liveAt = 0;
+function liveRender() {
+  if (liveT) return;
+  const go = () => { liveT = 0; liveAt = Date.now(); render(); }, wait = liveAt + 150 - Date.now();
+  if (wait > 0) liveT = setTimeout(go, wait); else go();
+}
 function listenList() {
   const id = cur.id;
   setBusy("items", "on");
   cur.unsubs.push(onSnapshot(doc(db, "lists", id), s => {
     if (!s.exists() && s.metadata?.fromCache) return;
-    cur.list = s.exists() ? { id: s.id, ...s.data() } : null; if (!cur.list) { cur.missing = true; setLastList(null); } render();
+    cur.list = s.exists() ? { id: s.id, ...s.data() } : null; if (!cur.list) { cur.missing = true; setLastList(null); } liveRender();
   }, () => { cur.missing = true; setLastList(null); render(); }));
   cur.unsubs.push(onSnapshot(collection(db, "lists", id, "items"), { includeMetadataChanges: true }, s => {
     setBusy("items", s.metadata?.fromCache ? "on" : "off");
     if (s.empty && s.metadata?.fromCache && (!cur.loaded || cur.fromSnap)) return;
-    cur.items = s.docs.map(d => freshItem({ id: d.id, ...d.data() })); cur.loaded = true; cur.fromSnap = false; render();
+    cur.items = s.docs.map(d => freshItem({ id: d.id, ...d.data() })); cur.loaded = true; cur.fromSnap = false; liveRender();
   }, () => setBusy("items", "off")));
 }
 function closeList() { settling.clear(); clearTimeout(settleT); setBusy("items", "off"); cur.unsubs.forEach(u => u()); cur = { id: null, list: null, items: [], unsubs: [], loaded: false }; ui.cartOpen = false; ui.edit = null; ui.settings = false; ui.adding = false; ui.newList = false; ui.justAdded = []; }
@@ -656,6 +664,8 @@ function attachSwipe(row, fg, { left, right, hold }) {
     const off = () => setTimeout(() => document.removeEventListener("click", swallow, { capture: true }), 60);
     document.addEventListener("pointerup", off, { capture: true, once: true });
     document.addEventListener("pointercancel", off, { capture: true, once: true });
+    document.addEventListener("pointerdown", off, { capture: true, once: true }); // in case the finger-up got lost
+    if (!row.isConnected) return; // redrawn under the finger (live update): this row never hears the finger lift
     navigator.vibrate?.(15);
     hold(p0);
   };
@@ -844,7 +854,8 @@ function navPlay(anim, ghost) {
 
 /* ---------- views ---------- */
 function render() {
-  if (drag) { drag.pending = true; return; } // never rebuild the page under a finger that is dragging a row
+  if (drag && !drag.row.isConnected) drag.stop(); // a drag without its row can't end by itself
+  if (drag) return; // never rebuild the page under a finger that is dragging a row
   const ae = document.activeElement?.id, saved = {};
   for (const el of document.querySelectorAll("#app input[id],#app select[id],#addhost input[id]")) saved[el.id] = el.value;
   const tabs = me && !ui.legal && !ui.share;
@@ -1196,8 +1207,8 @@ async function shareItem(f) {
 let drag = null;
 function startDrag(i, row, fg, { pointerId, y }) {
   const aisles = [...document.querySelectorAll("#items .aisle[data-cat]")];
-  if (!aisles.length) return;
-  drag = { i, row, fg, y0: y, y: y, s0: scrollY, target: row.closest(".aisle"), raf: 0, pending: false };
+  if (!aisles.length || drag) return; // one at a time: a second finger must not replace a running drag
+  drag = { i, row, fg, y0: y, y: y, s0: scrollY, target: row.closest(".aisle"), raf: 0 };
   row.classList.add("lifted"); drag.target.classList.add("drop-here", "drop-home");
   const place = () => {
     fg.style.transform = `translateY(${drag.y - drag.y0 + scrollY - drag.s0}px) scale(1.02)`;
@@ -1214,19 +1225,29 @@ function startDrag(i, row, fg, { pointerId, y }) {
   };
   const move = e => { if (e.pointerId !== pointerId) return; drag.y = e.clientY; place(); };
   const noScroll = e => { if (e.cancelable) e.preventDefault(); };
-  const end = e => {
-    if (e.pointerId !== pointerId) return;
+  const stop = () => {
     removeEventListener("pointermove", move); removeEventListener("pointerup", end); removeEventListener("pointercancel", end);
     removeEventListener("touchmove", noScroll, { passive: false });
-    cancelAnimationFrame(drag.raf);
-    const to = e.type === "pointerup" ? drag.target.dataset.cat : null, from = i.cat || "other";
+    for (const t of LOST) removeEventListener(t, lost, true);
+    if (drag) cancelAnimationFrame(drag.raf);
     document.querySelectorAll(".drop-here,.drop-home").forEach(a => a.classList.remove("drop-here", "drop-home"));
     row.classList.remove("lifted"); fg.style.transform = "";
     drag = null;
+  };
+  // Safety net: if the finger-up got lost (app switched, system gesture, a call), put the row back. While a
+  // drag is on nothing is redrawn, so one that never ends would freeze the app.
+  const LOST = ["blur", "pagehide", "touchcancel", "touchstart", "pointerdown"];
+  const lost = () => { stop(); render(); };
+  const end = e => {
+    if (e.pointerId !== pointerId) return;
+    const to = e.type === "pointerup" ? drag.target.dataset.cat : null, from = i.cat || "other";
+    stop();
     if (to && to !== from) moveItem(i, to); else render();
   };
   addEventListener("pointermove", move); addEventListener("pointerup", end); addEventListener("pointercancel", end);
   addEventListener("touchmove", noScroll, { passive: false });
+  for (const t of LOST) addEventListener(t, lost, true);
+  drag.stop = stop;
   place(); drag.raf = requestAnimationFrame(tick);
 }
 
@@ -1272,7 +1293,7 @@ function listView() {
   // Built-in aisles in shopping order, your own categories (A–Z) just before "Other".
   const order = [...CATS.filter(c => c !== "other"), ...[...new Set(open.map(i => i.cat).filter(c => c && !CATS.includes(c)))].sort((a, b) => a.localeCompare(b, locale())), "other"];
   // Inside a category: A–Z by name (numbers in names sort naturally).
-  const byName = (a, b) => a.name.localeCompare(b.name, locale(), { sensitivity: "base", numeric: true });
+  const coll = new Intl.Collator(locale(), { sensitivity: "base", numeric: true }), byName = (a, b) => coll.compare(a.name, b.name);
   const groups = order.map(c => [c, open.filter(i => (i.cat || "other") === c).sort(byName)]).filter(([, g]) => g.length);
   const share = async () => {
     const url = inviteLink(l.code), text = tr("invite.text", { name: l.name });

@@ -268,7 +268,13 @@ const words = s => (" " + norm(s).replace(/[^\p{L}\p{N} ]/gu, " ") + " ");
 
 // The longest matching keyword wins, so "Eistee" is a drink (not "Eis") and "Salzstangen" a snack (not "Salz").
 // Keywords of up to three letters must be a whole word ("ei" is not the start of "eis").
+const guessed = new Map(); // every redraw asks for every item, and each answer means ~2000 comparisons
 export function guess(name) {
+  let g = guessed.get(name);
+  if (!g) { if (guessed.size > 1000) guessed.clear(); guessed.set(name, g = lookUp(name)); }
+  return { ...g };
+}
+function lookUp(name) {
   const w = words(name); let best = null, len = 0;
   for (const [cat, icon, ...keys] of RULES)
     for (const raw of keys) {
