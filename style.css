@@ -57,7 +57,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .back-icon{width:40px;height:40px;display:grid;place-items:center;margin-left:-8px;color:var(--ink)}
 button.ghost.lang{font-family:var(--mono);font-size:12px;letter-spacing:.06em;padding:4px 7px;border:1px solid var(--line);border-radius:6px}
 .acct{position:relative;flex:none}
-.acct-btn{padding:0;border-radius:50%;width:40px;height:40px;display:grid;place-items:center}
+button.ghost.acct-btn{padding:0;border-radius:50%;width:40px;height:40px;display:grid;place-items:center}
 .acct-btn[aria-expanded="true"] .avatar{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--accent-text)}
 .avatar{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;object-fit:cover;background:var(--accent);color:var(--accent-ink);font:600 14px/1 var(--body);flex:none}
 .avatar.guest{background:var(--surface);color:var(--muted);border:1.5px dashed var(--muted)}
@@ -87,8 +87,13 @@ button.ghost.lang{font-family:var(--mono);font-size:12px;letter-spacing:.06em;pa
 .chev{color:var(--muted);font-size:22px;line-height:1}
 
 /* List */
-.invite{flex-direction:row;align-items:center;gap:6px;padding:10px 10px 10px 14px}
-.invite .code{font-size:14px;letter-spacing:.12em;color:var(--accent-text);border:1px dashed var(--line);padding:5px 8px}
+.share-list{flex:none}
+button.ghost.head-people{align-self:flex-start;padding:4px 12px 6px 2px;margin:0 0 -6px -2px;line-height:0}
+.head-people .pav{width:22px;height:22px;font-size:10px;box-shadow:0 0 0 2px var(--bg)}
+.head-people .pstack .pav+.pav{margin-left:-4px}
+.set-people{display:flex;flex-wrap:wrap;gap:8px 16px}
+.set-person{display:inline-flex;align-items:center;gap:8px;min-width:0;max-width:100%}
+.set-person .small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .icon-btn{width:40px;height:40px;display:grid;place-items:center;color:var(--ink);font-size:20px;padding:0}
 .items{gap:4px;padding-top:10px;padding-bottom:6px}
 .aisle{display:flex;flex-direction:column}
@@ -274,8 +279,6 @@ html.sheet-open .tabbar{visibility:hidden}
 .pstack .pav+.pav{margin-left:-7px}
 .pav.more{background:var(--accent-soft);color:var(--accent-text);font-family:var(--mono);font-size:10px}
 .list-people{display:inline-flex;align-items:center;gap:8px;margin-top:4px}
-.invite-people{display:flex;align-items:center;gap:10px;min-width:0}
-.people-names{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 /* A page sliding in must never widen the page sideways (that made the fixed bar jump on Android) */
 html,body{overflow-x:clip}
 #app{overflow-x:clip}

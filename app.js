@@ -1,7 +1,7 @@
-import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=93";
-import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, relearn, DEFAULT_ICON, parseQuick, parseList, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=93";
-import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=93";
-import { legalDoc } from "./legal.js?v=93";
+import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=95";
+import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, relearn, DEFAULT_ICON, parseQuick, parseList, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=95";
+import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=95";
+import { legalDoc } from "./legal.js?v=95";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -811,8 +811,9 @@ function brand(onBack, title, opts = {}) {
       : opts.logo || h("img", { class: "logo", src: "cartly-icon.svg?v=2", alt: "", width: 36, height: 36 }),
     h("div", { class: "grow brand-text" },
       title ? h("h1", { class: "list-title" + (opts.onTitle ? " tappable" : ""), text: title, onclick: opts.onTitle || null, title: opts.titleHint || null })
-        : [h("div", { class: "brand-name", text: "cartly" }), h("div", { class: "brand-tag", text: tr("brand.tag") })]),
-    langBtn, menu);
+        : [h("div", { class: "brand-name", text: "cartly" }), h("div", { class: "brand-tag", text: tr("brand.tag") })],
+      opts.under || null),
+    opts.action || null, langBtn, menu);
 }
 
 /* ---------- legal ---------- */
@@ -1299,8 +1300,7 @@ function listView() {
     if (navigator.share) { try { await navigator.share({ title: "Cartly", text, url }); } catch {} }
     else { try { await navigator.clipboard.writeText(url); toast(tr("invite.copied")); } catch { prompt("", url); } }
   };
-  const copyCode = async () => { try { await navigator.clipboard.writeText(l.code); toast(tr("invite.codeCopied")); } catch {} };
-  const people = (l.memberUids || []).map(u => memberName(l, u));
+  const uids = [...(l.memberUids || [])].sort((a, b) => (b === me.uid) - (a === me.uid)), shared = uids.length > 1;
   const editing = ui.edit && cur.items.find(i => i.id === ui.edit);
   const moving = ui.move && cur.items.find(i => i.id === ui.move);
 
@@ -1314,12 +1314,16 @@ function listView() {
       admin ? h("input", { id: "lname", name: "lname", class: "grow", value: l.name, maxlength: 40, required: true, placeholder: tr("list.rename"), "aria-label": tr("list.rename") })
         : h("span", { class: "grow set-name", text: l.name }),
       admin ? h("button", { type: "submit" }, tr("save")) : null),
+    shared ? h("div", { class: "set-people" }, uids.map(u => h("span", { class: "set-person" }, personAvatar(l, u), h("span", { class: "small", text: memberName(l, u) })))) : null,
     admin ? h("button", { class: "danger", onclick: () => { if (confirm(tr("del.confirm", { name: l.name }))) deleteList(l); } }, tr("del.button"))
       : h("button", { class: "danger", onclick: () => { if (confirm(tr("leave.confirm", { name: l.name }))) leaveList(l); } }, tr("leave.button"))) : null;
 
   const head = h("button", { class: "list-head-pic", "aria-label": l.photo ? tr("photo.change") : tr("photo.add"), title: l.photo ? tr("photo.change") : tr("photo.add"), onclick: () => pickListPhoto(l) },
     listAvatar(l, "head-pic"), l.photo ? null : iconEl("camera", "cam", 12, 2.2));
-  return [brand(null, l.name, { logo: head, onTitle: () => openSettings(), titleHint: tr("list.settings") }),
+  return [brand(null, l.name, { logo: head, onTitle: () => openSettings(), titleHint: tr("list.settings"),
+      // Who is on the list: faces under the title, names in the settings panel (tap). Alone on it: nothing to show.
+      under: shared ? h("button", { class: "ghost head-people", "aria-expanded": String(!!ui.settings), title: tr("list.people", { n: uids.length }), onclick: () => openSettings() }, peopleStack(l, 6)) : null,
+      action: svgBtn({ class: "ghost icon-btn share-list", "aria-label": tr("invite.share"), title: tr("invite.share"), onclick: share }, navigator.share ? ICON_SHARE : ICON_COPY) }),
     settings,
     h("section", { class: "panel items", id: "items" },
       !cur.loaded && !cur.items.length ? h("p", { class: "muted", text: tr("loading") })
@@ -1339,11 +1343,6 @@ function listView() {
           iconEl("chevron", "caret" + (ui.cartOpen ? " open" : ""), 18), " ", tr("cart.title", { n: done.length })),
         h("button", { class: "ghost clear", onclick: clearCart }, tr("cart.clear"))),
       ui.cartOpen ? done.map(i => itemRow(i, l)) : null) : null,
-    h("section", { class: "panel invite" },
-      h("div", { class: "grow invite-people" }, peopleStack(l, 5),
-        h("span", { class: "small people-names" }, people.join(", "))),
-      h("button", { class: "ghost code num", title: tr("invite.copyCode"), onclick: copyCode }, l.code),
-      svgBtn({ class: "ghost icon-btn", "aria-label": tr("invite.share"), title: tr("invite.share"), onclick: share }, navigator.share ? ICON_SHARE : ICON_COPY)),
     editing ? editSheet(editing) : null,
     moving ? moveSheet(moving) : null];
 }
