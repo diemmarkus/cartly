@@ -1,7 +1,7 @@
-import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=90";
-import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, relearn, DEFAULT_ICON, parseQuick, parseList, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=90";
-import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=90";
-import { legalDoc } from "./legal.js?v=90";
+import { firebaseConfig, TITLE_API } from "./firebase-config.js?v=93";
+import { CATS, CAT_ICON, ALL_ICONS, oneEmoji, guess, relearn, DEFAULT_ICON, parseQuick, parseList, itemKey, splitLink, safeLink, nameFromLink, linkHost } from "./items.js?v=93";
+import { t as tr, lang, setLang, locale, catKeyFor } from "./i18n.js?v=93";
+import { legalDoc } from "./legal.js?v=93";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -896,19 +896,18 @@ function signInView() {
           : x.code === "auth/network-request-failed" ? tr("signin.offline") : tr("signin.guestFailed", { code: x.code || "?" });
       }
     } },
-    h("h2", { text: code ? tr("signin.joinAsGuest") : tr("signin.gotCode") }),
-    h("p", { class: "muted", text: tr("signin.justName") }),
-    h("div", { class: "row" },
-      h("label", { class: "grow" }, tr("signin.firstName"), h("input", { id: "gfirst", name: "gfirst", required: true, maxlength: 30, autocomplete: "given-name", placeholder: tr("signin.namePh") })),
-      code ? null : h("label", { style: "flex:0 1 140px" }, tr("listCode"), h("input", { id: "gcode", name: "gcode", maxlength: 6, required: true, autocapitalize: "characters", placeholder: "ABC123", class: "code-input" })),
+    h("h2", { text: code ? tr("signin.orGuest") : tr("signin.gotCode") }),
+    h("div", { class: "guest-row" + (code ? "" : " with-code") },
+      h("input", { id: "gfirst", name: "gfirst", required: true, maxlength: 30, autocomplete: "given-name", placeholder: tr("signin.firstName"), "aria-label": tr("signin.firstName") }),
+      code ? null : h("input", { id: "gcode", name: "gcode", maxlength: 6, required: true, autocapitalize: "characters", placeholder: tr("listCode"), "aria-label": tr("listCode"), class: "code-input" }),
       h("button", { class: "primary", type: "submit" }, tr("joinList"))), gerr);
   const google = h("div", { class: "panel" },
-    h("h2", { text: code ? tr("signin.orGoogle") : tr("signin.startOwn") }),
-    h("p", { class: "muted", text: code ? tr("signin.anyDevice") : tr("signin.signInToCreate") }),
-    h("button", { class: code ? "gbtn" : "primary gbtn", onclick: googleSignIn }, tr("auth.signInGoogle")));
+    h("h2", { text: code ? tr("signin.joinGoogle") : tr("signin.startOwn") }),
+    code ? null : h("p", { class: "muted", text: tr("signin.signInToCreate") }),
+    h("button", { class: "primary gbtn", onclick: googleSignIn }, tr("auth.signInGoogle")));
   return [brand(),
     h("div", { class: "panel hero-signin" }, h("h1", { text: code ? tr("signin.invited") : tr("signin.headline") }), h("p", { class: "muted", text: tr("signin.pitch") })),
-    ...(code ? [guest, google] : [google, guest])];
+    google, guest];
 }
 
 /* ---------- archive (per person: archivedBy: [uid] on the list, like MoneTrip) ---------- */

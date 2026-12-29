@@ -52,6 +52,16 @@ const ROOT = path.resolve(__dirname, "../.."), STUBS = path.join(__dirname, "stu
   await p.goto("http://ct.local/index.html"); await p.waitForTimeout(300);
   ok("first visit shows sign-in at once", await p.$(".gbtn") !== null);
   await p.waitForTimeout(2600);
+  await p.goto("http://ct.local/index.html?i#join-ABC234"); await p.waitForTimeout(300);
+  ok("invite page: Google first, then guest with one unlabelled name field", await p.evaluate(() => {
+    const g = document.querySelector(".gbtn"), n = document.querySelector("#gfirst");
+    return !!(g.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING) && !n.closest("label") && !!n.getAttribute("aria-label") && !document.querySelector("#gcode");
+  }));
+  ok("Join lines up with the name field", await p.evaluate(() => {
+    const a = document.querySelector("#gfirst").getBoundingClientRect(), c = document.querySelector(".guest-row button").getBoundingClientRect();
+    return a.top === c.top && a.height === c.height;
+  }));
+  await p.waitForTimeout(2600);
 
   ok("no page errors", errs.length === 0); if (errs.length) console.log(errs.join("\n"));
   await b.close();
