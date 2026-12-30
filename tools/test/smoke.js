@@ -63,6 +63,7 @@ fs.mkdirSync(OUT, { recursive: true });
     ok("long list name stays inside its row", await fits(".list-row .list-name") && (await p.evaluate(() => document.documentElement.scrollWidth)) <= 390);
     await p.click(".list-row:has-text('DieLängste')"); await p.waitForTimeout(500); await shot("list-longname");
     ok("header has the share button and the people, no share card", (await p.$$("header .share-list")).length === 1 && (await p.$$("header .head-people .pav")).length === 6 && !(await p.$(".invite")));
+    ok("shared list: the photo is as tall as title and faces together", await p.evaluate(() => { const r = q => document.querySelector(q).getBoundingClientRect(), a = r("header .head-pic"); return a.height === 56 && a.width === 56 && a.top <= r("header .list-title").top + 2 && a.bottom >= r("header .head-people .pav").bottom - 2; }));
     await p.click(".head-people"); await p.waitForTimeout(200); await shot("list-people");
     ok("tapping the faces shows everyone's name", (await p.$$(".set-person")).length === 6 && /Anna Berg/.test(await p.textContent(".set-people")));
     await p.click(".head-people"); await p.waitForTimeout(200);
